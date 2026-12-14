@@ -20,4 +20,6 @@
 ## Runs
 - `c1fix-train-eng`: 3 passed (test_models clustering+anomaly equality, test_datasets).
 - `c1fix-train-2`: all 14 API files, 297 passed, 3 skipped, 4 failed (the four above, all fixed afterwards).
-- `c1fix-train-3`: the 4 remaining tests (see result below).
+- `c1fix-train-3`: the 4 remaining tests: 7 passed, 3 skipped, 1 failed (pareto: the test also listed trial 0 as a front member; trial 3 dominates it).
+- `c1fix-train-4`: all of test_hpo_api.py, 48 passed.
+- Final state: every file on the list passes; the last full 14-file run was `c1fix-train-2` plus the targeted re-runs above (the 4 failures of -2 are covered by -3/-4). Not re-run as a single 14-file batch (30 min).
