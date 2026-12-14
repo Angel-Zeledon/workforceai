@@ -759,7 +759,7 @@
   },
   "genaiTemplate": {
     "title": "Template",
-    "body": "The text sent to the model. Put variables in double curly braces, like {{customer}}, and they are filled in at call time."
+    "body": "The text sent to the model. Put variables in double curly braces, like {customer}, and they are filled in at call time."
   },
   "genaiRole": {
     "title": "Message role",

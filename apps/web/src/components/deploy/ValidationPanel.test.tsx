@@ -136,7 +136,7 @@ describe('ValidationPanel', () => {
     const dialog = screen.getByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Decide' });
     expect(confirm).toBeDisabled();
-    await userEvent.type(within(dialog).getByLabelText(/Rationale/), 'reviewed it all');
+    await userEvent.type(within(dialog).getByLabelText(/^Rationale/), 'reviewed it all');
     await userEvent.click(confirm);
     await waitFor(() => expect(decide).toHaveBeenCalledWith('v-1', 'approve', 'reviewed it all'));
   });

@@ -759,7 +759,7 @@
   },
   "genaiTemplate": {
     "title": "Plantilla",
-    "body": "El texto que se envía al modelo. Pon las variables entre dobles llaves, como {{cliente}}, y se rellenan al llamar."
+    "body": "El texto que se envía al modelo. Pon las variables entre dobles llaves, como {cliente}, y se rellenan al llamar."
   },
   "genaiRole": {
     "title": "Rol del mensaje",

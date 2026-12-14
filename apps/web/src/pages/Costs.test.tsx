@@ -142,7 +142,7 @@ describe('<Costs> settings section', () => {
     const cpu = await screen.findByLabelText('Default Per CPU-hour');
     await userEvent.clear(cpu);
     await userEvent.type(cpu, '0.04');
-    const row = cpu.closest('div.flex') as HTMLElement;
+    const row = cpu.closest('div.items-end') as HTMLElement;
     await userEvent.click(within(row).getByRole('button', { name: 'Save prices' }));
     await waitFor(() => expect(m.putPrice).toHaveBeenCalled());
     const [ws, target, body] = m.putPrice.mock.calls[0];
@@ -155,7 +155,7 @@ describe('<Costs> settings section', () => {
     m.putPrice.mockRejectedValue(new Error('Only workspace admins can change prices.'));
     renderPage();
     const cpu = await screen.findByLabelText('Default Per CPU-hour');
-    const row = cpu.closest('div.flex') as HTMLElement;
+    const row = cpu.closest('div.items-end') as HTMLElement;
     await userEvent.click(within(row).getByRole('button', { name: 'Save prices' }));
     expect(await screen.findByText(/Only workspace admins/)).toBeInTheDocument();
   });
