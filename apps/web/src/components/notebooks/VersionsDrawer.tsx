@@ -23,7 +23,7 @@ export function VersionsDrawer({
   onClose: () => void;
   onRestored?: () => void;
   /** Replaces the plain restore (live co-editing restarts the shared document too). */
-  restoreFn?: (version: number) => Promise<unknown>;
+  restoreFn?: (version: number) => Promise<{ restored_from: number; version: number | null }>;
 }) {
   const { t } = useTranslation('nbservers');
   const qc = useQueryClient();

@@ -63,7 +63,7 @@ export function AutoscaleCard({ wsId, runtimeId, isAdmin }: { wsId: string; runt
       {!p.on_pool && <p className={HINT}>{t('fleet.autoscale.needsPool')}</p>}
       <p className={HINT}>
         {t('fleet.autoscale.summary', {
-          metric: t(`serving.runtimes.metric.${p.metric}`),
+          metric: (t as unknown as (k: string, o?: Record<string, unknown>) => string)(`serving.runtimes.metric.${p.metric}`),
           target: p.target ?? '-',
           min: p.min_replicas,
           max: p.max_replicas,

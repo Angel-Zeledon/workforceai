@@ -85,7 +85,8 @@ describe('sw.js', () => {
 
   it('never intercepts non-GET, Range or Authorization requests', () => {
     const { handlers } = load();
-    for (const init of [{ method: 'POST' }, { headers: { range: 'bytes=0-1' } }, { headers: { authorization: 'Bearer x' } }]) {
+    const inits: { method?: string; headers?: Record<string, string> }[] = [{ method: 'POST' }, { headers: { range: 'bytes=0-1' } }, { headers: { authorization: 'Bearer x' } }];
+    for (const init of inits) {
       const { event, respondWith } = fetchEvent('/assets/app.js', init);
       handlers.fetch!(event);
       expect(respondWith).not.toHaveBeenCalled();

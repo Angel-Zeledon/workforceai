@@ -216,7 +216,7 @@ export function OrchestrationDetail() {
               ]
             : undefined
         }
-        actions={<AccessButton wsId={wsId} kind="workflow" resourceId={current.id} />}
+        actions={current.id ? <AccessButton wsId={wsId} kind="workflow" resourceId={current.id} /> : undefined}
         tabs={
           <Tabs
             aria-label={current.name}

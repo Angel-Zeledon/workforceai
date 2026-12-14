@@ -354,7 +354,7 @@ function ConnectDialog({
               <div key={f.key} className="space-y-1">
                 <span className="inline-flex items-center gap-1">
                   <label htmlFor={id} className={LABEL}>
-                    {t(`targets.connect.field.${f.key}`)}
+                    {(t as unknown as (k: string, o?: Record<string, unknown>) => string)(`targets.connect.field.${f.key}`)}
                     {f.required && !(useAmbient && f.key === 'api_server') ? ' *' : ''}
                   </label>
                   <HelpTip id={f.part === 'credentials' ? 'deploy.targetCredential' : 'deploy.targetField'} />

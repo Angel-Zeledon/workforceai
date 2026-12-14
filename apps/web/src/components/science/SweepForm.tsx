@@ -148,10 +148,10 @@ export function SweepForm({
               </div>
             ) : (
               <>
-                {(['start', 'stop', ...(method === 'grid' ? ['count'] : [])] as const).map((k) => (
+                {((method === 'grid' ? ['start', 'stop', 'count'] : ['start', 'stop']) as ('start' | 'stop' | 'count')[]).map((k) => (
                   <div key={k} className="w-24">
                     <label className="mb-1 block text-xs" htmlFor={`sw-${k}-${i}`}>
-                      {t(`sweeps.${k}`)}
+                      {(t as unknown as (k: string, o?: Record<string, unknown>) => string)(`sweeps.${k}`)}
                     </label>
                     <input id={`sw-${k}-${i}`} inputMode="decimal" className={INPUT} value={r[k]} onChange={(e) => setRow(i, { [k]: e.target.value })} />
                   </div>

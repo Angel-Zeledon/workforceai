@@ -4234,8 +4234,6 @@ export interface ServingRuntime {
   status_detail: string | null;
   checked_at: string | null;
   created_at: string;
-  /** The compute pool the runtime runs on (null: operator-run or local process). */
-  compute_pool_id?: string | null;
   deployments: { id: string; endpoint_slug: string; status: string }[];
   engine?: ServingRuntimeEngine;
   engine_config?: VllmEngineConfig | null;

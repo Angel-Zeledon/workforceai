@@ -159,7 +159,7 @@ describe('object storage fields', () => {
 });
 
 describe('Google Sheets', () => {
-  const tr = (key: string, lng = 'en') => i18n.t(key, { ns: 'settings', lng });
+  const tr = (key: string, lng = 'en') => (i18n.t as unknown as (k: string, o: Record<string, unknown>) => string)(key, { ns: 'settings', lng });
 
   it('has its own fields and label', () => {
     expect(kindLabel('google_sheets')).toBe('Google Sheets');

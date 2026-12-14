@@ -15,8 +15,8 @@ function StatusChip({ status }: { status: string }) {
   const { t } = useTranslation('runs');
   const known = STATUSES.includes(status) ? status : 'unverified';
   return (
-    <span className="pill-neutral" title={t(`agentArtifacts.hint.${known}`)}>
-      {t(`agentArtifacts.status.${known}`)}
+    <span className="pill-neutral" title={(t as unknown as (k: string, o?: Record<string, unknown>) => string)(`agentArtifacts.hint.${known}`)}>
+      {(t as unknown as (k: string, o?: Record<string, unknown>) => string)(`agentArtifacts.status.${known}`)}
     </span>
   );
 }

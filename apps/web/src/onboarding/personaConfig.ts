@@ -75,7 +75,7 @@ export const PERSONA_ONBOARDING: Record<Persona, PersonaConfig> = {
       { key: 'schedule', icon: CalendarClock, to: (c) => `${c.w}/schedules`, help: 'onboarding.stepSchedule', learn: L('data-engineer', 'freshness', 'keep-data-fresh') },
       { key: 'features', icon: Layers, to: (c) => `${c.w}/feature-store`, help: 'onboarding.stepFeatures', learn: L('data-engineer', 'features', 'feature-store') },
     ],
-    learn: { course: 'data-engineer' },
+    track: { course: 'data-engineer' },
     start: (c) => `${c.w}/datasets`,
   },
   ds: {
@@ -92,7 +92,7 @@ export const PERSONA_ONBOARDING: Record<Persona, PersonaConfig> = {
       },
       { key: 'register', icon: Package, to: (c) => `${c.w}/models`, help: 'onboarding.stepRegister', learn: L('data-scientist', 'handoff', 'register-and-hand-off') },
     ],
-    learn: { course: 'data-scientist' },
+    track: { course: 'data-scientist' },
     start: (c) => `${c.w}/datasets`,
   },
   da: {
@@ -103,7 +103,7 @@ export const PERSONA_ONBOARDING: Record<Persona, PersonaConfig> = {
       { key: 'dashboard', icon: Presentation, to: (c) => `${c.w}/dashboards`, help: 'onboarding.stepDashboard', learn: L('data-analyst', 'share', 'charts-and-shared-results') },
       { key: 'share', icon: Share2, to: (c) => `${c.w}/dashboards`, help: 'onboarding.stepShare', learn: L('data-analyst', 'share', 'client-portal') },
     ],
-    learn: { course: 'data-analyst' },
+    track: { course: 'data-analyst' },
     start: (c) => `${c.w}/datasets`,
   },
   mle: {
@@ -114,7 +114,7 @@ export const PERSONA_ONBOARDING: Record<Persona, PersonaConfig> = {
       { key: 'monitor', icon: Activity, to: (c) => `${c.w}/monitoring`, help: 'onboarding.stepMonitor', learn: L('dsmle', 'monitoring-rai', 'model-monitoring') },
       { key: 'automate', icon: Workflow, to: (c) => `${c.w}/schedules`, help: 'onboarding.stepAutomate', learn: L('foundations', 'monitoring', 'alerts-and-retraining') },
     ],
-    learn: { course: 'dsmle' },
+    track: { course: 'dsmle' },
     start: studio,
   },
   ae: {
@@ -126,7 +126,7 @@ export const PERSONA_ONBOARDING: Record<Persona, PersonaConfig> = {
       { key: 'evaluate', icon: CheckCircle2, to: (c) => `${c.w}/rag`, help: 'onboarding.stepEvaluate', learn: L('data-scientist', 'handoff', 'genai-evaluation-basics') },
       { key: 'trace', icon: Search, to: (c) => `${c.w}/traces`, help: 'onboarding.stepTrace', learn: L('dsmle', 'pipelines-genai', 'prompts-traces-evaluation') },
     ],
-    learn: { course: 'dsmle', module: 'pipelines-genai' },
+    track: { course: 'dsmle', module: 'pipelines-genai' },
     start: (c) => `${c.w}/prompts`,
   },
 };

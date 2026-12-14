@@ -21,8 +21,8 @@ export function FunnelChart({ p, ctx, words }: { p: PanelResult; ctx: ChartCtx; 
         return (
           <li
             key={`${s.label}-${i}`}
-            className={`text-sm ${ctx.picked(s.label) ? 'rounded bg-ink-100 dark:bg-ink-800' : ''}`}
-            {...(ctx.onMark ? { role: 'button', tabIndex: 0, 'aria-pressed': ctx.picked(s.label), onClick: act, onKeyDown: (e: React.KeyboardEvent) => activateKey(e, act), className: `cursor-pointer text-sm ${ctx.picked(s.label) ? 'rounded bg-ink-100 dark:bg-ink-800' : ''}` } : {})}
+            className={`${ctx.onMark ? 'cursor-pointer ' : ''}text-sm ${ctx.picked(s.label) ? 'rounded bg-ink-100 dark:bg-ink-800' : ''}`}
+            {...(ctx.onMark ? { role: 'button', tabIndex: 0, 'aria-pressed': ctx.picked(s.label), onClick: act, onKeyDown: (e: React.KeyboardEvent) => activateKey(e, act) } : {})}
           >
             <div className="flex justify-between gap-2">
               <span className="truncate">{s.label}</span>

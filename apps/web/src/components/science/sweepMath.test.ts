@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { SweepDetail } from '@/api/science';
+import type { SweepDetail, SweepPoint } from '@/api/science';
 import { estimatePoints, sweepChart } from './sweepMath';
 
 const base = { id: 's', name: 'n', tool: 't', status: 'succeeded', backend: 'local', total: 0, done: 0, failed: 0, base_params: {}, output_metric: 'm', created_by: null, created_at: '', finished_at: null } as const;
-const pt = (i: number, params: Record<string, number>, m: number | null) => ({ index: i, params, status: m === null ? ('failed' as const) : ('succeeded' as const), metrics: m === null ? {} : { m }, error: null });
+const pt = (i: number, params: Record<string, number>, m: number | null): SweepPoint => ({ index: i, params, status: m === null ? ('failed' as const) : ('succeeded' as const), metrics: m === null ? {} : { m: m }, error: null });
 
 describe('estimatePoints', () => {
   it('multiplies grid axes and uses samples for the other methods', () => {

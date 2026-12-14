@@ -36,7 +36,7 @@ describe('column roles', () => {
     expect(roleFits('measure', 'categorical')).toBe(false);
   });
   it('produces a spec the server accepts: listed once, fitting roles, labels and hidden', () => {
-    let e = { ...entity, columns: seedColumns(schema) };
+    let e: SemanticEntity = { ...entity, columns: seedColumns(schema) };
     e = updateColumn(e, 'region', { role: 'key', label: 'Sales region', hidden: true });
     e = updateColumn(e, 'total', { role: 'dimension' });
     expect(e.columns).toEqual([
@@ -52,7 +52,7 @@ describe('column roles', () => {
     expect(misfits(e, schema)).toEqual(['region']);
   });
   it('adds and removes columns without duplicates', () => {
-    let e = { ...entity, columns: [{ name: 'region', role: 'dimension' as const }] };
+    let e: SemanticEntity = { ...entity, columns: [{ name: 'region', role: 'dimension' as const }] };
     expect(unlistedColumns(e, schema).map((c) => c.name)).toEqual(['total', 'created_at']);
     e = addColumn(e, schema[0]!);
     expect(addColumn(e, schema[0]!).columns).toHaveLength(2);

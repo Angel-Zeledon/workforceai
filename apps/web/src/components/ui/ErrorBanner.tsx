@@ -34,7 +34,7 @@ export function ErrorBanner({ error, title, onRetry, variant = 'inline', classNa
   let fix: string | null = null;
   if (l.known) fix = null;
   else if (l.status === undefined && message === t('network')) fix = null;
-  else if (l.status !== undefined && FIX_STATUSES.has(l.status)) fix = t(`fix.${l.status}`);
+  else if (l.status !== undefined && FIX_STATUSES.has(l.status)) fix = (t as unknown as (k: string, o?: Record<string, unknown>) => string)(`fix.${l.status}`);
 
   if (variant === 'inline') {
     return (

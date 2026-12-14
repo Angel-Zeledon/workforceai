@@ -17,7 +17,7 @@ describe('UI glossary', () => {
   });
 
   it('the sidebar uses the canonical words', () => {
-    const sections = { en: en.nav.sections, es: es.nav.sections } as Record<'en' | 'es', Record<string, string>>;
+    const sections = { en: en.nav.sections, es: (es as unknown as typeof en).nav.sections } as Record<'en' | 'es', Record<string, string>>;
     for (const lang of ['en', 'es'] as const) {
       expect(sections[lang].pipelines).toBe(`${term('recipe', lang)}s`);
       expect(sections[lang].deployments).toBe(`${term('endpoint', lang)}s`);
@@ -30,7 +30,7 @@ describe('UI glossary', () => {
   it('page titles renamed in the UI review use the canonical words', () => {
     const titles: Array<[string, string, string]> = [
       ['deployments page', en.deploy.deployments.title, term('endpoint', 'en') + 's'],
-      ['deployments page (es)', es.deploy.deployments.title, term('endpoint', 'es') + 's'],
+      ['deployments page (es)', (es as unknown as typeof en).deploy.deployments.title, term('endpoint', 'es') + 's'],
     ];
     for (const [name, got, want] of titles) expect(got, name).toBe(want);
   });

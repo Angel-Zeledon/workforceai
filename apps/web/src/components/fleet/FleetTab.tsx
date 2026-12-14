@@ -219,7 +219,7 @@ export function FleetTab({ wsId }: { wsId: string }) {
                           className="inline-flex items-center gap-0.5 font-medium hover:text-ink-800 dark:hover:text-ink-100"
                           onClick={() => sortBy(c.key)}
                         >
-                          {t(`fleet.col.${c.label}`)}
+                          {(t as unknown as (k: string, o?: Record<string, unknown>) => string)(`fleet.col.${c.label}`)}
                           {active && (order === 'asc' ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />)}
                         </button>
                         {c.help && <HelpTip id={c.help} />}

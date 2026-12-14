@@ -70,7 +70,7 @@ describe('persona onboarding config', () => {
   });
 
   it('no wording mentions a plan, an upgrade or a sales contact', () => {
-    for (const lang of [en, es] as const) {
+    for (const lang of [en, es as unknown as typeof en]) {
       const text = JSON.stringify(lang.onboarding) + JSON.stringify(Object.fromEntries(Object.entries(lang.help.onboarding)));
       expect(text).not.toMatch(/\b(upgrade|plan de pago|paid plan|contact sales|mejorar tu plan)\b/i);
     }

@@ -39,7 +39,7 @@ function doc() {
   return d;
 }
 
-function Cells({ d, canEdit = true, peers = [] as CollabPeer[], onSelect = vi.fn(), onPresence = vi.fn() }) {
+function Cells({ d, canEdit = true, peers = [] as CollabPeer[], onSelect = vi.fn(), onPresence = vi.fn() }: { d: Y.Doc; canEdit?: boolean; peers?: CollabPeer[]; onSelect?: ReturnType<typeof vi.fn>; onPresence?: ReturnType<typeof vi.fn> }) {
   return (
     <CollabCells
       doc={d}
