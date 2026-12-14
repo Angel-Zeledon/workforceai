@@ -96,6 +96,8 @@ const USAGE_LABEL_KEYS = {
   compute_pools: 'usagePlan.usageLabels.computePools',
   pool_nodes: 'usagePlan.usageLabels.poolNodes',
   manual_links: 'usagePlan.usageLabels.manualLinks',
+  rls_policies: 'usagePlan.usageLabels.rlsPolicies',
+  embed_tokens: 'usagePlan.usageLabels.embedTokens',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -138,6 +140,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   compute_pools: Server,
   pool_nodes: Cpu,
   manual_links: Network,
+  rls_policies: KeyRound,
+  embed_tokens: KeyRound,
 };
 
 const QUOTA_HELP = {
@@ -177,6 +181,8 @@ const QUOTA_HELP = {
   compute_pools: 'workspace.quotaComputePools',
   pool_nodes: 'workspace.quotaPoolNodes',
   manual_links: 'entities.quotaManualLinks',
+  rls_policies: 'workspace.quotaRlsPolicies',
+  embed_tokens: 'workspace.quotaEmbedTokens',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

@@ -2296,6 +2296,8 @@ export interface PlanLimits {
   model_approvals?: boolean | null;
   max_reproductions_per_day?: number | null;
   max_cost_budgets?: number | null;
+  max_rls_policies?: number | null;
+  max_embed_tokens?: number | null;
   /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
   max_projects?: number | null;
   max_dataset_rows?: number | null;
@@ -2357,7 +2359,9 @@ export interface UsageItem {
     | 'integration_connections'
     | 'compute_pools'
     | 'pool_nodes'
-    | 'manual_links';
+    | 'manual_links'
+    | 'rls_policies'
+    | 'embed_tokens';
   label: string;
   current: number;
   /** `null` means unlimited. */

@@ -1,0 +1,34 @@
+---
+title: "Embedding with signed tokens"
+description: "Show a view of your data inside another site with a signed, expiring token that only works from the sites you allow and applies row security."
+status: complete
+updated: "2026-12-13"
+---
+
+An embed token lets a page on your own site show a view of your data without a login. The token is signed by the server, expires, can be revoked, and carries the viewer's attributes, so row security applies to whoever opens it.
+
+## What a token contains
+
+- The workspace and what it opens: a data source, or a dashboard.
+- The **allowed sites**: addresses such as `https://app.example.com`. No paths and no wildcards. `http` is accepted only for localhost.
+- The **viewer attributes** row security reads, for example `region=north`. They are signed into the token: the visitor cannot change them.
+- The **lifetime**, from one hour to 30 days, and the time it was made.
+
+The server stores only a record to revoke and audit the token, never the token itself. It is shown once when you create it.
+
+## Create one
+
+Open **Settings > Security > Embedded views**, choose what to show, list the allowed sites, set the lifetime and the attributes, and create the token. Copy it right away. Editors and above can create tokens; a token's creator or an admin can revoke it. A token also stops working when the person who made it leaves the workspace.
+
+## What the server checks
+
+For every request the server checks, in this order: the format, the signature, the expiry, that the token was not revoked, and then the site making the request. A browser request that comes from another site is refused with `embed_origin_not_allowed`. The responses carry a `Content-Security-Policy: frame-ancestors` header with only your allowed sites, so browsers refuse to show the page anywhere else. They also send no cookies, are never cached and send no referrer.
+
+A request that has no `Origin` or `Referer` (for example from your own server) is accepted if the token is valid: keep tokens secret and short-lived.
+
+## Public routes
+
+- `GET /api/v1/public/embed/{token}/check` says what the token opens, until when and for which sites.
+- `GET /api/v1/public/embed/{token}/ask/schema` and `POST /api/v1/public/embed/{token}/ask/run` query a data source for the embedded viewer.
+
+Error codes: `embed_token_invalid` (bad signature, malformed or revoked), `embed_token_expired`, `embed_origin_not_allowed`.

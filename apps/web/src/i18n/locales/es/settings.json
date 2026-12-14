@@ -390,7 +390,9 @@
       "transformModels": "Modelos SQL",
       "transformRunsToday": "Ejecuciones de modelos hoy",
       "dataContracts": "Contratos de datos",
-      "modelUploads": "Modelos importados hoy"
+      "modelUploads": "Modelos importados hoy",
+      "rlsPolicies": "Políticas de seguridad por fila",
+      "embedTokens": "Tokens de incrustación activos"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -640,6 +642,117 @@
       "revokeTitle": "Revocar esta clave",
       "revokeBody": "Todo lo que la use dejará de funcionar al instante. No se puede deshacer.",
       "revokeConfirm": "Revocar"
+    },
+    "rls": {
+      "title": "Seguridad por fila",
+      "intro": "Decide qué filas de un origen de datos ve cada lector. Un origen protegido nunca muestra todo por accidente: si ninguna regla cubre a un lector, no ve nada.",
+      "policies": "Políticas",
+      "none": "Aún no hay reglas. Los orígenes sin reglas muestran todas las filas a quien pueda leerlos.",
+      "name": "Nombre",
+      "namePlaceholder": "Los comerciales ven su región",
+      "dataSource": "Origen de datos",
+      "pickSource": "Elige un origen de datos",
+      "column": "Columna",
+      "columnPlaceholder": "region",
+      "op": "Comparación",
+      "ops": {
+        "eq": "Es igual a",
+        "in": "Es uno de"
+      },
+      "valueSource": "Valor",
+      "vs": {
+        "attr": "Atributo del lector",
+        "role": "Rol del lector",
+        "user": "Id del lector",
+        "literal": "Valores fijos"
+      },
+      "attrName": "Nombre del atributo",
+      "attrPlaceholder": "region",
+      "literal": "Valores",
+      "literalPlaceholder": "norte, sur",
+      "subjectType": "Se aplica a",
+      "subjects": {
+        "role": "Roles",
+        "user": "Usuarios (ids)",
+        "group": "Grupos",
+        "embed": "Incrustaciones"
+      },
+      "subjectIds": "Nombres o ids",
+      "subjectPlaceholder": "viewer",
+      "add": "Añadir regla",
+      "adding": "Añadiendo",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar esta regla?",
+      "deleteBody": "Los lectores que cubría pierden las filas que les daba. Si era la última regla del origen, el origen deja de estar protegido.",
+      "deleteConfirm": "Eliminar regla",
+      "enabled": "Activa",
+      "appliesTo": "Se aplica a",
+      "matches": "Valor",
+      "attributes": "Atributos de miembros",
+      "attributesIntro": "Los atributos alimentan las reglas. Escribe uno por línea como nombre=valor, con varios valores separados por comas.",
+      "member": "Miembro",
+      "pickMember": "Elige un miembro",
+      "attributesText": "Atributos",
+      "attributesPlaceholder": "region=norte, sur\ngroup=emea",
+      "saveAttributes": "Guardar atributos",
+      "saved": "Guardado",
+      "viewAs": "Ver como",
+      "viewAsIntro": "Mira lo que recibe un miembro en un origen de datos. No se guarda nada.",
+      "preview": "Previsualizar",
+      "previewing": "Comprobando",
+      "visible": "{{visible}} filas visibles",
+      "refused": "Rechazado",
+      "refusal": {
+        "rls_no_policy": "Ninguna regla cubre a este miembro.",
+        "rls_attribute_missing": "El miembro no tiene valor para el atributo que usan las reglas.",
+        "rls_column_missing": "La columna del filtro no está en los datos."
+      },
+      "notProtected": "Este origen no tiene reglas: el miembro ve todas las filas que puede leer.",
+      "filter": "Filtro",
+      "limitHint": "Las reglas cuentan para el límite de la evaluación que se ve en Uso."
+    },
+    "embed": {
+      "title": "Vistas incrustadas",
+      "intro": "Permite que una página de otro sitio muestre una vista de tus datos. Cada token va firmado, caduca, solo funciona desde los sitios que indiques y aplica la seguridad por fila.",
+      "none": "Aún no hay tokens.",
+      "label": "Etiqueta",
+      "labelPlaceholder": "Portal de clientes",
+      "kind": "Muestra",
+      "kinds": {
+        "data_source": "Un origen de datos",
+        "dashboard": "Un panel (id)"
+      },
+      "object": "Origen de datos o id",
+      "origins": "Sitios permitidos",
+      "originsPlaceholder": "https://app.example.com",
+      "lifetime": "Duración",
+      "hours": {
+        "1": "1 hora",
+        "8": "8 horas",
+        "24": "1 día",
+        "168": "7 días",
+        "720": "30 días"
+      },
+      "attrs": "Atributos del lector",
+      "attrsPlaceholder": "region=norte",
+      "create": "Crear token",
+      "creating": "Creando",
+      "token": "Tu token",
+      "tokenNote": "Cópialo ahora: no se guarda y no se puede volver a mostrar.",
+      "copy": "Copiar",
+      "frameAncestors": "Cabecera de marcos",
+      "status": "Estado",
+      "statuses": {
+        "active": "Activo",
+        "expired": "Caducado",
+        "revoked": "Revocado"
+      },
+      "expires": "Caduca",
+      "revoke": "Revocar",
+      "revokeTitle": "¿Revocar este token?",
+      "revokeBody": "Las páginas que lo usan dejan de mostrar los datos al instante. No se puede deshacer.",
+      "revokeConfirm": "Revocar token",
+      "dismiss": "Hecho"
     }
   },
   "validation": {

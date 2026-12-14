@@ -34,6 +34,9 @@ from pycaret_server.db.platform_models import (
 )
 from pycaret_server.db.models import (
     DataChatTurn,
+    EmbedToken,
+    MemberAttribute,
+    RlsPolicy,
     MetricDefinition,
     MetricVersion,
     HpoStudy,
@@ -273,6 +276,9 @@ __all__ = [
     "UserDailyUsage",
     "UserIdentity",
     "DataChatTurn",
+    "EmbedToken",
+    "MemberAttribute",
+    "RlsPolicy",
     "MetricDefinition",
     "MetricVersion",
     "WorkspaceSsoConfig",

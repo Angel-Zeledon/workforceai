@@ -193,6 +193,9 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
     ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
     ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
+    # INT22b: bi-rls embed tokens (editors; the creator or an admin revokes).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/embed-tokens"): "report.share",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/embed-tokens/{{token_id}}"): "report.share",
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
@@ -468,6 +471,9 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "managed-compute": "compute.manage",
         "metrics": "analysis.write",
         "model-monitoring": "monitoring.manage",
+        # bi-rls: rules, attributes and "view as" are admin (the handlers check it too);
+        # embed tokens are an editor action (overrides below).
+        "bi-security": "settings.manage",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,
         # enforced by model_upload.service.require_executable (admins + operator-listed roles).
         "model-uploads": "model.register",

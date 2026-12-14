@@ -895,5 +895,82 @@
   "quotaModelUploads": {
     "title": "Modelos importados desde archivos",
     "body": "Archivos de modelo que subiste y se revisaron en las últimas 24 horas (ONNX, pickle, boosters). El contador se libera al pasar un día."
+  },
+  "quotaRlsPolicies": {
+    "title": "Políticas de seguridad por fila",
+    "body": "Cuántas políticas de seguridad por fila puede tener este espacio en la evaluación. Elimina una que ya no necesites para añadir otra."
+  },
+  "quotaEmbedTokens": {
+    "title": "Tokens de incrustación activos",
+    "body": "Cuántos tokens de incrustación firmados pueden estar activos a la vez en la evaluación. Revoca uno que ya no uses para crear otro."
+  },
+  "rlsPolicy": {
+    "title": "Política de seguridad por fila",
+    "body": "Una regla que decide qué filas de un origen de datos ve cada lector. Cuando un origen tiene una política queda protegido: quien no esté cubierto por las reglas no ve nada, nunca todo.",
+    "example": "Ejemplo: cada comercial ve solo las filas de su región."
+  },
+  "rlsDataSource": {
+    "title": "Origen de datos protegido",
+    "body": "El origen de datos que filtra esta regla. Se aplica a todas las consultas sobre él: el constructor, preguntar a tus datos, los paneles y las vistas incrustadas."
+  },
+  "rlsColumn": {
+    "title": "Columna a filtrar",
+    "body": "La columna cuyo valor debe coincidir para que una fila sea visible. Tiene que existir en los datos; si no existe, el lector es rechazado en vez de ver todo.",
+    "example": "Ejemplo: region"
+  },
+  "rlsOperator": {
+    "title": "Comparación",
+    "body": "'Es igual a' necesita exactamente un valor. 'Es uno de' admite varios. Las filas con la columna vacía nunca coinciden. Los valores siempre se comparan como datos, nunca se ejecutan como código."
+  },
+  "rlsValueSource": {
+    "title": "De dónde sale el valor",
+    "body": "Un atributo del lector (por ejemplo su región), su rol, su id de usuario o una lista fija que escribes aquí. Con un atributo, cada lector recibe sus propias filas.",
+    "example": "Ejemplo: atributo 'region' en cada miembro."
+  },
+  "rlsSubjects": {
+    "title": "A quién se aplica",
+    "body": "Los roles, personas, grupos o incrustaciones que cubre la regla. Un lector cubierto por varias reglas ve las filas que permita cualquiera de ellas. Propietarios, administradores y editores nunca se filtran; lectores e incrustaciones sí."
+  },
+  "rlsEnabled": {
+    "title": "Regla activa o no",
+    "body": "Desactiva una regla para dejar de aplicarla. Si desactivas la última regla de un origen, ese origen deja de estar protegido."
+  },
+  "rlsAttributes": {
+    "title": "Atributos del miembro",
+    "body": "Datos de un miembro que las reglas pueden usar, escritos como nombre=valor (varios valores separados por comas). El nombre 'group' lista los grupos a los que pertenece.",
+    "example": "Ejemplo: region=norte, sur"
+  },
+  "rlsViewAs": {
+    "title": "Ver como",
+    "body": "Muestra lo que vería un miembro en un origen de datos: qué reglas se aplican, cuántas filas recibe o por qué se le rechaza. No se guarda nada y no se avisa al miembro."
+  },
+  "embedToken": {
+    "title": "Token de incrustación",
+    "body": "Una credencial firmada que permite que una página de otro sitio muestre una vista de tus datos. Caduca, se puede revocar y solo funciona desde los sitios que permitas. La seguridad por fila se le aplica."
+  },
+  "embedOrigins": {
+    "title": "Sitios permitidos",
+    "body": "Las direcciones de los sitios que pueden mostrar esta incrustación, como https://app.example.com (sin rutas ni comodines). Los navegadores se niegan a mostrarla en cualquier otro sitio.",
+    "example": "Ejemplo: https://app.example.com"
+  },
+  "embedLifetime": {
+    "title": "Duración del token",
+    "body": "Cuánto tiempo funciona el token. Después deja de servir y hay que crear otro. Más corto es más seguro; también puedes revocarlo antes."
+  },
+  "embedAttrs": {
+    "title": "Atributos del lector en el token",
+    "body": "Los atributos que lee la seguridad por fila en esta incrustación, por ejemplo region=norte. Van firmados dentro del token, así que el visitante no puede cambiarlos."
+  },
+  "embedLabel": {
+    "title": "Etiqueta",
+    "body": "Una nota para ti, como el cliente o la página que usa este token. No forma parte del token."
+  },
+  "embedStatus": {
+    "title": "Estado del token",
+    "body": "Activo funciona ahora. Caducado superó su duración. Revocado fue cancelado por alguien. Ninguno de los dos últimos se puede volver a usar."
+  },
+  "embedShownOnce": {
+    "title": "Se muestra una sola vez",
+    "body": "El token no se guarda y no se puede volver a leer. Cópialo ahora en el lugar que lo usará. Si lo pierdes, revócalo y crea otro."
   }
 }

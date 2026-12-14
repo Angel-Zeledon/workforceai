@@ -241,6 +241,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'security/trust',
       'security/status',
       'security/artifact-integrity',
+      'security/row-security',
+      'security/embedding',
     ],
   },
   {

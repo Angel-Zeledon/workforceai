@@ -1,0 +1,34 @@
+---
+title: "Incrustación con tokens firmados"
+description: "Muestra una vista de tus datos dentro de otro sitio con un token firmado y con caducidad que solo funciona desde los sitios que permitas y aplica la seguridad por fila."
+status: complete
+updated: "2026-12-13"
+---
+
+Un token de incrustación permite que una página de tu propio sitio muestre una vista de tus datos sin inicio de sesión. El servidor firma el token, caduca, se puede revocar y lleva los atributos del lector, así que la seguridad por fila se aplica a quien lo abra.
+
+## Qué contiene un token
+
+- El espacio de trabajo y lo que abre: un origen de datos o un panel.
+- Los **sitios permitidos**: direcciones como `https://app.example.com`. Sin rutas y sin comodines. `http` solo se acepta para localhost.
+- Los **atributos del lector** que lee la seguridad por fila, por ejemplo `region=norte`. Van firmados dentro del token: el visitante no puede cambiarlos.
+- La **duración**, de una hora a 30 días, y el momento en que se creó.
+
+El servidor guarda solo un registro para revocar y auditar el token, nunca el token en sí. Se muestra una sola vez al crearlo.
+
+## Crear uno
+
+Abre **Ajustes > Seguridad > Vistas incrustadas**, elige qué mostrar, indica los sitios permitidos, la duración y los atributos, y crea el token. Cópialo enseguida. Los editores y roles superiores pueden crear tokens; quien lo creó o un administrador puede revocarlo. Un token también deja de funcionar cuando la persona que lo creó sale del espacio de trabajo.
+
+## Qué comprueba el servidor
+
+En cada petición el servidor comprueba, por este orden: el formato, la firma, la caducidad, que el token no esté revocado y, por último, el sitio que hace la petición. Una petición de navegador que viene de otro sitio se rechaza con `embed_origin_not_allowed`. Las respuestas llevan una cabecera `Content-Security-Policy: frame-ancestors` solo con tus sitios permitidos, así que los navegadores se niegan a mostrar la página en cualquier otro sitio. Además no envían cookies, nunca se guardan en caché y no envían referente.
+
+Una petición sin `Origin` ni `Referer` (por ejemplo desde tu propio servidor) se acepta si el token es válido: mantén los tokens en secreto y con vida corta.
+
+## Rutas públicas
+
+- `GET /api/v1/public/embed/{token}/check` indica qué abre el token, hasta cuándo y para qué sitios.
+- `GET /api/v1/public/embed/{token}/ask/schema` y `POST /api/v1/public/embed/{token}/ask/run` consultan un origen de datos para el lector incrustado.
+
+Códigos de error: `embed_token_invalid` (firma incorrecta, mal formado o revocado), `embed_token_expired`, `embed_origin_not_allowed`.
