@@ -1,0 +1,248 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "support",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "support.sla_diario",
+      "countries": [],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": false,
+      "i18n": {
+        "es": {
+          "title": "Tablero de colas y SLA (cada día hábil)",
+          "note": "Quejas y solicitudes cerca de vencer su plazo."
+        },
+        "en": {
+          "title": "Queues and SLA board (every business day)",
+          "note": "Complaints and requests close to their deadline."
+        },
+        "pt": {
+          "title": "Painel de filas e SLA (todo dia útil)",
+          "note": "Reclamações e solicitações perto de vencer o prazo."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 8,
+        "folder": "Atención",
+        "i18n": {
+          "es": {
+            "text": "Revisa las quejas y solicitudes abiertas y lista las que vencen su plazo de respuesta hoy o mañana, con cliente, antigüedad y quién la tiene. Propón a quién reasignar las que están detenidas.",
+            "suggestion": "Lista las quejas que vencen su plazo hoy o mañana"
+          },
+          "en": {
+            "text": "Review the open complaints and requests and list those whose response deadline is today or tomorrow, with customer, age and owner. Propose who to reassign the stalled ones to.",
+            "suggestion": "List the complaints whose deadline is today or tomorrow"
+          },
+          "pt": {
+            "text": "Revise as reclamações e solicitações abertas e liste as que vencem o prazo de resposta hoje ou amanhã, com cliente, idade e responsável. Proponha para quem reatribuir as paradas.",
+            "suggestion": "Liste as reclamações que vencem o prazo hoje ou amanhã"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.calidad_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 5
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "i18n": {
+        "es": {
+          "title": "Revisión de calidad (cada viernes)",
+          "note": "Muestra de conversaciones de la semana."
+        },
+        "en": {
+          "title": "Quality review (every Friday)",
+          "note": "Sample of the week's conversations."
+        },
+        "pt": {
+          "title": "Revisão de qualidade (toda sexta)",
+          "note": "Amostra das conversas da semana."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Calidad",
+        "i18n": {
+          "es": {
+            "text": "Toma una muestra de las conversaciones cerradas de la semana y evalúalas con la guía de calidad del departamento: tono, resolución y cumplimiento de la política. Resume lo que se repite y qué entrenar.",
+            "suggestion": "Resume la calidad de las conversaciones de esta semana"
+          },
+          "en": {
+            "text": "Take a sample of the week's closed conversations and score them against the department's quality guide: tone, resolution and policy compliance. Summarise what repeats and what to train.",
+            "suggestion": "Summarise the quality of this week's conversations"
+          },
+          "pt": {
+            "text": "Tome uma amostra das conversas encerradas da semana e avalie com o guia de qualidade do departamento: tom, resolução e cumprimento da política. Resuma o que se repete e o que treinar.",
+            "suggestion": "Resuma a qualidade das conversas desta semana"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.kpi_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "i18n": {
+        "es": {
+          "title": "Indicadores del mes: CSAT, NPS, FCR y tiempo de atención",
+          "note": "Resumen mensual para el responsable."
+        },
+        "en": {
+          "title": "Month's indicators: CSAT, NPS, FCR and handling time",
+          "note": "Monthly summary for the lead."
+        },
+        "pt": {
+          "title": "Indicadores do mês: CSAT, NPS, FCR e tempo de atendimento",
+          "note": "Resumo mensal para o responsável."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Calidad",
+        "i18n": {
+          "es": {
+            "text": "Calcula los indicadores de {{mes_anterior}} (CSAT, NPS, resolución en el primer contacto y tiempo medio de atención), compáralos con el mes anterior y explica las diferencias mayores.",
+            "suggestion": "Calcula los indicadores de atención de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "Calculate the {{mes_anterior}} indicators (CSAT, NPS, first-contact resolution and average handling time), compare them with the previous month and explain the biggest differences.",
+            "suggestion": "Calculate the support indicators for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "Calcule os indicadores de {{mes_anterior}} (CSAT, NPS, resolução no primeiro contato e tempo médio de atendimento), compare com o mês anterior e explique as maiores diferenças.",
+            "suggestion": "Calcule os indicadores de atendimento de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.es_reclamaciones",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": true,
+      "source": "Ley 10/2025 de atención a la clientela (La Moncloa); informe de negocio 2026-12-13",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "La ley da hasta fines de diciembre de 2026 para adaptarse y los plazos se detallan en la norma: confirma con tu asesor legal.",
+        "en": "The law gives until the end of December 2026 to adapt and the deadlines are detailed in the rule: confirm with your legal advisor.",
+        "pt": "A lei dá até o fim de dezembro de 2026 para adaptação e os prazos são detalhados na norma: confirme com seu assessor jurídico."
+      },
+      "i18n": {
+        "es": {
+          "title": "Reclamaciones: 15 días hábiles (5 en cobros indebidos)",
+          "note": "Ley 10/2025 de atención a la clientela."
+        },
+        "en": {
+          "title": "Complaints: 15 business days (5 for undue charges)",
+          "note": "Law 10/2025 on customer service."
+        },
+        "pt": {
+          "title": "Reclamações: 15 dias úteis (5 em cobranças indevidas)",
+          "note": "Lei 10/2025 de atendimento ao cliente."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Atención",
+        "i18n": {
+          "es": {
+            "text": "Lista las reclamaciones abiertas con su plazo legal (15 días hábiles; 5 en cobros indebidos) y marca las que vencen en 3 días hábiles o menos. Recuerda que el cliente tiene derecho a hablar con una persona.",
+            "suggestion": "Lista las reclamaciones que se acercan a su plazo legal"
+          },
+          "en": {
+            "text": "List the open complaints with their legal deadline (15 business days; 5 for undue charges) and flag those due in 3 business days or fewer. Remember the customer has the right to talk to a person.",
+            "suggestion": "List the complaints approaching their legal deadline"
+          },
+          "pt": {
+            "text": "Liste as reclamações abertas com seu prazo legal (15 dias úteis; 5 em cobranças indevidas) e marque as que vencem em 3 dias úteis ou menos. Lembre que o cliente tem direito de falar com uma pessoa.",
+            "suggestion": "Liste as reclamações que se aproximam do prazo legal"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.mx_une",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": true,
+      "source": "Ley de Protección y Defensa al Usuario de Servicios Financieros, art. 50 Bis (fuente secundaria)",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fuente secundaria; los plazos de PROFECO y Concilianet son inconsistentes entre fuentes. Confirma con tu asesor legal.",
+        "en": "Secondary source; PROFECO and Concilianet deadlines are inconsistent across sources. Confirm with your legal advisor.",
+        "pt": "Fonte secundária; os prazos da PROFECO e do Concilianet são inconsistentes entre fontes. Confirme com seu assessor jurídico."
+      },
+      "i18n": {
+        "es": {
+          "title": "Quejas financieras: respuesta en 30 días hábiles (UNE)",
+          "note": "Unidad Especializada de la CONDUSEF."
+        },
+        "en": {
+          "title": "Financial complaints: answer in 30 business days (UNE)",
+          "note": "The CONDUSEF's specialised unit."
+        },
+        "pt": {
+          "title": "Reclamações financeiras: resposta em 30 dias úteis (UNE)",
+          "note": "Unidade Especializada da CONDUSEF."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Atención",
+        "i18n": {
+          "es": {
+            "text": "Lista las quejas de servicios financieros abiertas con su plazo (30 días hábiles para responder; 45 días naturales para aclaraciones de cargos no reconocidos) y marca las que vencen pronto.",
+            "suggestion": "Lista las quejas financieras que se acercan a su plazo"
+          },
+          "en": {
+            "text": "List the open financial-service complaints with their deadline (30 business days to answer; 45 calendar days for unrecognised-charge clarifications) and flag those due soon.",
+            "suggestion": "List the financial complaints approaching their deadline"
+          },
+          "pt": {
+            "text": "Liste as reclamações de serviços financeiros abertas com seu prazo (30 dias úteis para responder; 45 dias corridos para esclarecimentos de cobranças não reconhecidas) e marque as que vencem logo.",
+            "suggestion": "Liste as reclamações financeiras que se aproximam do prazo"
+          }
+        }
+      }
+    }
+  ]
+}

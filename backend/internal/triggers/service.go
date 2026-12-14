@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -128,6 +129,23 @@ type Service struct {
 
 	cmu   sync.Mutex
 	cache map[string]cachedTriggers // folder triggers per organization (a file write must not read the table every time)
+
+	guard atomic.Pointer[ScheduleGuard]
+}
+
+// ScheduleGuard lets another package decide whether one occurrence of a schedule is the day to fire (a business-day rule
+// that cron cannot say: «the 17th, or the next business day»). It gets the trigger and the occurrence (its Key is the local
+// date and time in the zone of the trigger) and answers the trigger to run (it may have adjusted it) and whether to fire.
+// An occurrence the guard refuses is not recorded and does not use the replay cache, so a later pass can still fire it.
+type ScheduleGuard func(ctx context.Context, org string, t Trigger, o Occurrence) (Trigger, bool)
+
+// SetScheduleGuard installs the guard (nil removes it). Safe while the scheduler runs.
+func (s *Service) SetScheduleGuard(g ScheduleGuard) {
+	if g == nil {
+		s.guard.Store(nil)
+		return
+	}
+	s.guard.Store(&g)
 }
 
 type cachedTriggers struct {
@@ -1155,7 +1173,14 @@ func (s *Service) FireDue(ctx context.Context, org string) int {
 			lo = t.UpdatedAt
 		}
 		for _, o := range c.Between(loc, lo, now, 12) {
-			out := s.Fire(ctx, org, t, Event{Type: "schedule.tick", IdemKey: "sched:" + o.Key, FileID: "sched:" + o.Key,
+			tt := t
+			if g := s.guard.Load(); g != nil {
+				var ok bool
+				if tt, ok = (*g)(ctx, org, t, o); !ok {
+					continue
+				}
+			}
+			out := s.Fire(ctx, org, tt, Event{Type: "schedule.tick", IdemKey: "sched:" + o.Key, FileID: "sched:" + o.Key,
 				Scheduled: o.Key, Quiet: true, Origin: Origin{Kind: "external"}})
 			if out.Started {
 				started++
