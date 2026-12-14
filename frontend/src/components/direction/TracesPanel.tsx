@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT, fmtDateTime } from "@/lib/i18n";
 import { API_URL } from "@/lib/config";
@@ -40,7 +41,7 @@ export function TracesPanel({ scopes = ["mine"], dept }: { scopes?: Scope[]; dep
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4 px-4 py-4 sm:px-6" data-testid="traces-panel">
-      <p className="text-[13px] text-ink2">{t("trace.intro")}</p>
+      <p className="text-[13px] text-ink2">{t("trace.intro")} <ConceptHelp id="trace" className="ml-1.5" /></p>
       {scopes.length > 1 && (
         <div role="group" aria-label={t("trace.scope.label")} className="flex w-fit rounded-[10px] border border-line bg-panel p-0.5 text-[12.5px] font-medium">
           {scopes.map((s) => (

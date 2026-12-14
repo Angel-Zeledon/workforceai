@@ -31,7 +31,7 @@ export function ProfecoPanel({ office }: { office: string }) {
           {alerts.map((a) => <p key={a.complaint_id + a.label}>{t("sv.pf.alert", { file: a.file, label: a.label, date: a.date, n: a.days_left })}{a.unverified ? ` ${t("sv.pf.checkLegal")}` : ""}</p>)}
         </div>
       )}
-      <Section title={t("sv.pf.title")} hint={t("sv.pf.hint")} actions={<Btn kind="primary" onClick={() => setAdding(!adding)}>{t("sv.pf.new")}</Btn>}>
+      <Section title={t("sv.pf.title")} help="profeco" hint={t("sv.pf.hint")} actions={<Btn kind="primary" onClick={() => setAdding(!adding)}>{t("sv.pf.new")}</Btn>}>
         {adding && (
           <div className={`${card} mb-3 grid gap-2 sm:grid-cols-2`}>
             <input className={field} placeholder={t("sv.pf.file")} value={f.file} onChange={(e) => setF({ ...f, file: e.target.value })} />

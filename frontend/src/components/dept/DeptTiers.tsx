@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -36,7 +37,7 @@ export function DeptTiers({ officeId }: { officeId: string }) {
 
   return (
     <section className="rounded-xl border border-line bg-panel p-3 sm:p-4" data-testid="dept-tiers" aria-label={t("depttiers.title")}>
-      <h3 className="text-[14px] font-semibold">{t("depttiers.title")}</h3>
+      <h3 className="text-[14px] font-semibold">{t("depttiers.title")} <ConceptHelp id="approvalLevel" className="ml-1.5" /></h3>
       <p className="mt-0.5 text-[12px] text-mute">{t(view.lower_only ? "depttiers.help.leader" : "depttiers.help")}</p>
       {view.inherited > 0 && <p className="mt-1 text-[12px] text-mute">{t("depttiers.inherited", { n: view.inherited })}</p>}
       {locked && <p role="status" className="mt-2 text-[12px] text-mute">{t("depttiers.locked")}</p>}

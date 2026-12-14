@@ -1,4 +1,5 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, fmtDateTime, trOrKey } from "@/lib/i18n";
 import { useConnections } from "@/lib/connections/store";
@@ -69,11 +70,11 @@ const TAB_LABEL: Record<ConnPageTab, string> = { connections: "conn.tab.connecti
 const SECTIONS = ["accounts", "inboxes", "links", "documents", "databases", "connectors"] as const;
 const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = { accounts: "conn.section.accounts", inboxes: "dataInbox.tab", links: "conn.section.links", documents: "drives.nav", databases: "conn.section.databases", connectors: "mcpnet.nav" };
 
-function SectionHead({ title, help, right }: { title: string; help?: string; right?: ReactNode }) {
+function SectionHead({ title, help, right, concept }: { title: string; help?: string; right?: ReactNode; concept?: ConceptId }) {
   return (
     <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0 max-w-2xl">
-        <h2 className="font-display text-base font-semibold">{title}</h2>
+        <h2 className="font-display text-base font-semibold">{title}{concept && <ConceptHelp id={concept} className="ml-1.5" />}</h2>
         {help && <p className="text-xs text-mute">{help}</p>}
       </div>
       {right}
@@ -177,7 +178,7 @@ export function ConnectionsView() {
               ))}
             </nav>
             <section data-section="accounts" data-testid="conn-section-accounts" className="scroll-mt-2">
-              <SectionHead title={t("conn.section.accounts")} help={t("conn.section.accountsHelp")} />
+              <SectionHead title={t("conn.section.accounts")} concept="connScope" help={t("conn.section.accountsHelp")} />
               {accounts.length === 0 ? <Empty>{t("conn.empty")}</Empty> : (
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {accounts.map((c) => <ConnectionCard key={c.id} c={c} onOpen={() => setOpenId(c.id)} />)}
@@ -197,7 +198,7 @@ export function ConnectionsView() {
               <MyConnectionsSection />
             </section>
             <section data-section="databases" data-testid="conn-section-databases" className="scroll-mt-2">
-              <SectionHead title={t("conn.section.databases")} help={t("conn.section.databasesHelp")}
+              <SectionHead title={t("conn.section.databases")} concept="connection" help={t("conn.section.databasesHelp")}
                 right={<Btn data-testid="conn-db-add" disabled={!canAdd} onClick={() => setWizard(true)}>{t("conn.section.databasesAdd")}</Btn>} />
               {databases.length === 0 ? <Empty>{t("conn.section.databasesEmpty")}</Empty> : (
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

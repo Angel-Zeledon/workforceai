@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -35,7 +36,7 @@ export function ExtractionManager() {
   const o = offices.find((x) => x.id === office);
   return (
     <div className="mx-auto max-w-[980px] p-6" data-testid="extractions">
-      <h1 className="mb-1 text-[20px] font-semibold text-ink">{t("auto.ex.title")}</h1>
+      <h1 className="mb-1 text-[20px] font-semibold text-ink">{t("auto.ex.title")} <ConceptHelp id="watchedFolder" className="ml-1.5" /></h1>
       <p className="mb-4 text-[13px] text-ink2">{t("auto.ex.intro")}</p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <select className="rounded-md border border-line-strong bg-panel px-2 py-1.5 text-[13px]" value={office} onChange={(e) => setOffice(e.target.value)} aria-label={t("auto.ex.office")}>

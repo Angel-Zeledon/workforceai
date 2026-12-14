@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -91,7 +92,7 @@ export function ApprovalSlaPanel() {
   return (
     <div data-testid="sla-panel" className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6">
       <div>
-        <h2 className="text-[15px] font-semibold text-ink">{t("sla.title")}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{t("sla.title")} <ConceptHelp id="approval" className="ml-1.5" /></h2>
         <p className="mt-1 max-w-3xl text-[12.5px] text-mute">{canEdit ? t("sla.body") : t("sla.body.lead")}</p>
       </div>
       <p className="max-w-3xl rounded-[10px] border border-accent/25 bg-accent/5 px-3 py-2 text-[12.5px] text-ink2" data-testid="sla-rule">{t("sla.rule")}</p>

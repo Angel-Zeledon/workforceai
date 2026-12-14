@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -19,7 +20,7 @@ export function AnswerSources({ claims, testId = "answer-sources" }: { claims: C
   if (backed.length === 0) return null;
   return (
     <div data-testid={testId} className="mt-1.5 border-t border-line pt-1.5 text-[11.5px] text-ink2">
-      <div className="font-semibold text-ink">{t("answerSources.title")}</div>
+      <div className="font-semibold text-ink">{t("answerSources.title")} <ConceptHelp id="signals" className="ml-1.5" /></div>
       <ul className="mt-0.5 space-y-0.5">
         {backed.map((c, i) => {
           const s = c.source!;

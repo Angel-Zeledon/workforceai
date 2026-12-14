@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fmtDateTime, trOr, useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -53,7 +54,7 @@ export function TriggersPanel({ officeId }: { officeId: string }) {
     <section className="grid gap-3 rounded-lg border border-line px-3 py-3" data-testid="triggers-panel" aria-label={t("trg.title")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-[13px] font-semibold text-ink">{t("trg.title")}</h3>
+          <h3 className="text-[13px] font-semibold text-ink">{t("trg.title")} <ConceptHelp id="triggers" className="ml-1.5" /></h3>
           <p className="mt-0.5 text-[12.5px] leading-snug text-mute">{t("trg.intro")}</p>
         </div>
         {!creating && <button type="button" data-testid="trg-new" className={btnPrimary} onClick={() => { setCreating(true); setEditing(null); }}>{t("trg.new")}</button>}

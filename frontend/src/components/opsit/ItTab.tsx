@@ -158,7 +158,7 @@ function Access() {
   return (
     <div className="grid gap-3">
       <ErrorNote err={err} />
-      <Card title={t("oi.acc.ghosts")} hint={t("oi.acc.ghostsHint")} testid="it-ghosts">
+      <Card title={t("oi.acc.ghosts")} help="jml" hint={t("oi.acc.ghostsHint")} testid="it-ghosts">
         <Loaded s={g}>{(x) => (x.ghosts.length === 0 ? <p className="text-[13px] text-ok">{t("oi.acc.noGhosts")}</p> : x.ghosts.map((p) => <p key={p.subject_id} className="text-[13px] text-err">{p.name}: {p.grants.map((q) => q.system).join(", ")}</p>))}</Loaded>
         <Loaded s={d}>{(x) => (x.drift.length === 0 ? null : <div className="text-[12.5px] text-amber-800"><p className="font-semibold">{t("oi.acc.drift")}</p>{x.drift.map((p, i) => <p key={i}>{p.subject_id}: {p.system}</p>)}</div>)}</Loaded>
       </Card>
@@ -232,7 +232,7 @@ function Changes() {
         </div>
         <button type="button" className={`${btnGhost} justify-self-start`} disabled={!wt || !ws || !we} onClick={() => void act(() => opsitApi.saveWindow({ kind: wk, title: wt, start: new Date(ws).toISOString(), end: new Date(we).toISOString() }))}>{t("oi.win.add")}</button>
       </Card>
-      <Card title={t("oi.cab.title")} hint={t("oi.cab.hint")} testid="it-agenda">
+      <Card title={t("oi.cab.title")} help="cab" hint={t("oi.cab.hint")} testid="it-agenda">
         <Loaded s={a}>{(x) => (x.agenda.length === 0 ? <p className="text-[13px] text-mute">{t("oi.cab.none")}</p> : <ul className="grid gap-2">{x.agenda.map(rfcRow)}</ul>)}</Loaded>
       </Card>
       <Card title={t("oi.rfc.title")} hint={t("oi.rfc.hint")} testid="it-rfc">

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
@@ -119,7 +120,7 @@ function MarkForm({ offices, onDone }: { offices: OfficeView[]; onDone: () => vo
   };
   return (
     <div data-testid="shared-mark" className="rounded-[10px] border border-line bg-panel2 p-3">
-      <h3 className="text-[13px] font-semibold text-ink">{t("shared.mark.title")}</h3>
+      <h3 className="text-[13px] font-semibold text-ink">{t("shared.mark.title")} <ConceptHelp id="sharedServices" className="ml-1.5" /></h3>
       <p className="mt-0.5 text-[12px] text-mute">{t("shared.mark.body")}</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <Labeled label={t("shared.mark.office")}>

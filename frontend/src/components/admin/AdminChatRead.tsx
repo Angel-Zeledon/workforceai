@@ -39,7 +39,7 @@ export function AdminChatRead() {
   };
   const rules = sortRules(data?.rules ?? []);
   return (
-    <Panel title={t("chatread.title")} body={t("chatread.body")}>
+    <Panel title={t("chatread.title")} help="chatNotice" body={t("chatread.body")}>
       <div data-testid="adm-chat-read" className="space-y-3">
         {err && <Notice kind="err">{err}</Notice>}
         <ul className="divide-y divide-line rounded-[10px] border border-line text-[12.5px]" data-testid="adm-chat-read-rules">

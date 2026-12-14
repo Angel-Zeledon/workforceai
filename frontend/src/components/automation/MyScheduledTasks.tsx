@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT, fmtDateTime } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -36,7 +37,7 @@ export function MyScheduledTasks() {
 
   return (
     <div className="mx-auto max-w-[860px] p-6" data-testid="my-tasks">
-      <h1 className="mb-1 text-[20px] font-semibold text-ink">{t("auto.tasks.title")}</h1>
+      <h1 className="mb-1 text-[20px] font-semibold text-ink">{t("auto.tasks.title")} <ConceptHelp id="scheduled" className="ml-1.5" /></h1>
       <p className="mb-4 text-[13px] text-ink2">{t("auto.tasks.intro")}</p>
       {led.length > 0 && (
         <div className="mb-4 flex items-center gap-2 text-[13px]">

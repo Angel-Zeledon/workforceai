@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { officeStopApi } from "@/lib/riskApi";
 import { chainOf, mayStop, stopFor, type OfficeStopList } from "@/lib/officeStopLogic";
 import { Btn } from "../ui";
@@ -62,7 +63,7 @@ export function OfficeStopBar({ officeId, name, general, rows }: { officeId: str
   if (!hit && !can) return null;
   return (
     <div data-testid="office-stop-bar" className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-[13px] ${hit ? "border-err/30 bg-err/5 text-ink" : "border-line bg-panel text-ink2"}`}>
-      <span>{hit ? t("stop.banner", { name: hit.stop.name, reason: hit.stop.reason }) : t("stop.hint")}</span>
+      <span>{hit ? t("stop.banner", { name: hit.stop.name, reason: hit.stop.reason }) : t("stop.hint")}{!hit && <ConceptHelp id="killDept" className="ml-1.5" />}</span>
       <OfficeStopButton officeId={officeId} name={name} general={general} rows={rows} list={list} onList={setList} />
     </div>
   );

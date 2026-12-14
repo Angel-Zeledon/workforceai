@@ -1,4 +1,5 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { tr, useT } from "@/lib/i18n";
@@ -51,6 +52,12 @@ const SUB_TITLE: Record<Sub, string> = {
   exceptional: "func.xa.title", officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
   kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
+};
+
+/** «(?)» of each sub-page of Settings (concept registry). */
+const SUB_HELP: Partial<Record<Sub, ConceptId>> = {
+  dataprotect: "dlp", holding: "holding", channels: "channels", m365: "connScope", siem: "auditChain", exceptional: "breakGlass",
+  kill: "killCompany", data: "docRetention", identity: "sso", approvals: "autonomy", hire: "position", members: "external",
 };
 
 /** where the templates live now: the single library of Proyectos (quick requests + projects) */
@@ -160,7 +167,7 @@ export function SettingsView() {
     const full = sub === "connections" || sub === "security"; // these two manage their own scrolling
     return (
       <div data-testid="settings-view" className="flex h-full flex-col bg-bg">
-        <Crumbs root={t("settings.page.title")} title={t(SUB_TITLE[sub])} onBack={() => open(null)} backTestId={full ? "conn-close" : undefined} />
+        <Crumbs root={t("settings.page.title")} title={t(SUB_TITLE[sub])} help={SUB_HELP[sub]} onBack={() => open(null)} backTestId={full ? "conn-close" : undefined} />
         <div data-testid={sub === "connections" ? "conn-screen" : sub === "security" ? "ctl-screen" : undefined} className={`min-h-0 flex-1 ${full ? "overflow-hidden" : "overflow-y-auto"}`}>
           <PageModeCtx.Provider value={{ back: () => open(null) }}>
             {sub === "connections" && (loaded ? <ConnectionsView /> : <PageSkeleton />)}

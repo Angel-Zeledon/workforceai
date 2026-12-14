@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
@@ -79,7 +80,7 @@ function CreateForm({ dir, me, lendable, onCancel, onDone }: { dir: Dir; me: str
   };
   return (
     <div data-testid="pteam-form" className="space-y-3 rounded-xl border border-line bg-panel2 p-3">
-      <h3 className="text-sm font-semibold text-ink">{t("pteam.create.title")}</h3>
+      <h3 className="text-sm font-semibold text-ink">{t("pteam.create.title")} <ConceptHelp id="projectTeam" className="ml-1.5" /></h3>
       <div className="grid gap-2 sm:grid-cols-2">
         <Labeled label={t("pteam.name")}><input data-testid="pteam-name" value={d.name} maxLength={120} onChange={(e) => setD({ ...d, name: e.target.value })} className={field} /></Labeled>
         <Labeled label={t("pteam.ends")} hint={t("pteam.endsHint")}><input data-testid="pteam-ends" type="date" min={today} value={d.ends_at} onChange={(e) => setD({ ...d, ends_at: e.target.value })} className={field} /></Labeled>

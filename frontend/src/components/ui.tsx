@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { fmtTime, stateMeta, taskStatusLabel, STATE_META, TASK_STATUS_COLOR } from "@/lib/meta";
@@ -94,12 +96,12 @@ export function Progress({ value, color = "#2b6cb0" }: { value: number; color?: 
 export function Dot({ color }: { color: string }) {
   return <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />;
 }
-export function Card({ title, right, children, className = "" }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, right, children, className = "", help }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; help?: ConceptId }) {
   return (
     <section className={`rounded-xl border border-line bg-panel shadow-pop ${className}`}>
       {title !== undefined && (
         <header className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5 sm:px-4 sm:py-3">
-          <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
+          <h3 className="text-[13px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h3>
           {right}
         </header>
       )}

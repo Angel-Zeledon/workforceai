@@ -37,7 +37,7 @@ export function IdentitySection({ id }: { id: string }) {
   };
 
   return (
-    <Card title={t("ident.title")} right={<span data-testid="ident-state" className="rounded-full bg-panel2 px-2 py-0.5 text-[11.5px] font-medium text-ink2">{t(identityStateKey(c.state))}</span>}>
+    <Card title={t("ident.title")} help="agentIdentity" right={<span data-testid="ident-state" className="rounded-full bg-panel2 px-2 py-0.5 text-[11.5px] font-medium text-ink2">{t(identityStateKey(c.state))}</span>}>
       <div data-testid="agent-identity" className="grid gap-3 text-[13px] text-ink2">
         <p>{t("ident.intro")}</p>
         <dl className="grid grid-cols-[8.5rem_1fr] gap-y-1.5">

@@ -122,7 +122,7 @@ export function CrmPanel({ office, canManage }: { office: string; canManage: boo
           </div>
         </Section>
       )}
-      <Section title={t("sv.crm.title")} hint={t("sv.crm.hint")}
+      <Section title={t("sv.crm.title")} help="crmChanges" hint={t("sv.crm.hint")}
         actions={mine.length > 0 && <Btn kind="primary" data-testid="sv-crm-batch" disabled={busy !== ""} onClick={() => void run("batch", () => salesApi.decideBatch(office, mine.map((c) => c.id), true), load)}>{t("sv.crm.approveMine", { n: mine.length })}</Btn>}>
         {rows === null ? <Loading /> : pending.length === 0 ? <Empty>{t("sv.crm.empty")}</Empty> : groups.map((g) => (
           <div key={g.owner} className="mb-3">

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { notifyApi, PlanError, type ContractView } from "@/lib/notifyApi";
@@ -43,7 +44,7 @@ export function ContractPanel() {
   return (
     <div data-testid="contract-panel" className="space-y-4">
       <section className="rounded-xl border border-line bg-panel p-5">
-        <h2 className="text-[15px] font-semibold text-ink">{t("corpplan.title")}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{t("corpplan.title")} <ConceptHelp id="dirFinance" className="ml-1.5" /></h2>
         <p className="mt-1 text-[12.5px] text-mute">{t("corpplan.subtitle")}</p>
         <p className="mt-3 text-[12.5px] text-ink2">
           <span className="font-medium">{t("corpplan.term")}: </span>
@@ -84,7 +85,7 @@ export function ContractPanel() {
       </section>
 
       <section data-testid="contract-limits" className="rounded-xl border border-line bg-panel p-5">
-        <h3 className="text-[13.5px] font-semibold text-ink">{t("corpplan.limits.title")}</h3>
+        <h3 className="text-[13.5px] font-semibold text-ink">{t("corpplan.limits.title")} <ConceptHelp id="cap" className="ml-1.5" /></h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-[12.5px] sm:grid-cols-2">
           {limits.map(([k, n]) => <div key={k}><dt className="text-mute">{k}</dt><dd className="text-ink">{limitText(n, unlimited)}</dd></div>)}
         </dl>

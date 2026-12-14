@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { fmtDateTime, useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -47,7 +48,7 @@ export function DataProtectionSettings() {
       <p className="text-[13px] leading-snug text-mute">{t("dp.intro")}</p>
 
       <fieldset className="grid gap-2 rounded-lg border border-line px-3 py-3" data-testid="dp-zdr">
-        <legend className="px-1 text-[13px] font-semibold text-ink">{t("dp.zdr.title")}</legend>
+        <legend className="px-1 text-[13px] font-semibold text-ink">{t("dp.zdr.title")} <ConceptHelp id="zeroRetention" className="ml-1.5" /></legend>
         <p className="text-[12.5px] leading-snug text-mute">{t("dp.zdr.intro")}</p>
         <label className="flex items-start gap-2 text-[13px] text-ink">
           <input type="checkbox" data-testid="dp-zdr-required" className="mt-1" checked={draft.zero_retention_required} disabled={busy}
@@ -75,7 +76,7 @@ export function DataProtectionSettings() {
       </fieldset>
 
       <fieldset className="grid gap-2 rounded-lg border border-line px-3 py-3" data-testid="dp-region">
-        <legend className="px-1 text-[13px] font-semibold text-ink">{t("dp.region.title")}</legend>
+        <legend className="px-1 text-[13px] font-semibold text-ink">{t("dp.region.title")} <ConceptHelp id="residency" className="ml-1.5" /></legend>
         <p className="text-[12.5px] leading-snug text-mute">{t("dp.region.intro")}</p>
         <label className="grid gap-1 text-[12.5px] text-ink2">{t("dp.region.home")}
           <select className={inputCls} data-testid="dp-home" value={draft.home_region} disabled={busy} onChange={(e) => setDraft({ ...draft, home_region: e.target.value })}>
@@ -113,7 +114,7 @@ export function DataProtectionSettings() {
 
       {byok && (
         <fieldset className="grid gap-2 rounded-lg border border-line px-3 py-3" data-testid="dp-byok">
-          <legend className="px-1 text-[13px] font-semibold text-ink">{t("dp.key.title")}</legend>
+          <legend className="px-1 text-[13px] font-semibold text-ink">{t("dp.key.title")} <ConceptHelp id="byok" className="ml-1.5" /></legend>
           <p className="text-[12.5px] leading-snug text-mute">{t("dp.key.intro")}</p>
           {!byok.config ? (
             byok.kinds.length === 0 ? <p className="text-[12.5px] text-mute">{t("dp.key.unavailable")}</p> : (

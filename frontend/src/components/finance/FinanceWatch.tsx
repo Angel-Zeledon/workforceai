@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -40,7 +41,7 @@ export function FinanceWatch({ officeId, officeFolder }: { officeId: string; off
 
   return (
     <section className="rounded-[10px] border border-line bg-panel p-4" data-testid="finance-watch">
-      <h3 className="text-sm font-semibold text-ink">{t("finwatch.title")}</h3>
+      <h3 className="text-sm font-semibold text-ink">{t("finwatch.title")} <ConceptHelp id="cfdi" className="ml-1.5" /></h3>
       <p className="mt-1 text-xs text-muted">{t("finwatch.hint")}</p>
       {err && <p role="alert" className="mt-2 text-xs text-red-600">{err}</p>}
       <ul className="mt-3 grid gap-1.5">

@@ -37,7 +37,7 @@ export function PermissionsSection({ id }: { id: string }) {
   const active = v.factory && exceptionsApply(v.level);
 
   return (
-    <Card title={t("perm.title")}>
+    <Card title={t("perm.title")} help="autonomy">
       <div data-testid="agent-permissions" className="space-y-4">
         <p className="text-xs text-ink2">{t("perm.intro")}</p>
         {!v.factory && <p data-testid="perm-legacy" className="rounded-lg border border-line bg-panel2 px-3 py-2 text-[11.5px] leading-snug text-ink2">{t("perm.legacy")}</p>}

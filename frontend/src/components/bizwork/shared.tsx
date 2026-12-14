@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { orgChartApi } from "@/lib/orgChartApi";
 import { inputCls } from "../org/shared";
@@ -76,11 +78,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[13px] text-mute">{children}</p>;
 }
 
-export function PanelHead({ title, hint, actions }: { title: string; hint?: string; actions?: ReactNode }) {
+export function PanelHead({ title, hint, actions, help }: { title: string; hint?: string; actions?: ReactNode; help?: ConceptId }) {
   return (
     <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h2>
         {hint && <p className="mt-0.5 max-w-2xl text-[12.5px] text-mute">{hint}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

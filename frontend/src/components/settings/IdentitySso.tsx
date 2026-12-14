@@ -40,7 +40,7 @@ export function IdentitySso({ onChanged }: { onChanged: () => void }) {
   }); };
 
   return (
-    <IdCard testid="idn-sso" title={t("idn.sso.title")} desc={t("idn.sso.body")}>
+    <IdCard testid="idn-sso" title={t("idn.sso.title")} help="sso" desc={t("idn.sso.body")}>
       {view && !view.encryption_available && <p role="status" className="rounded-md border border-warn/40 bg-warn/10 px-3 py-1.5 text-xs text-ink2">{t("idn.err.noEncryption")}</p>}
       {view && <CopyField testid="idn-sso-redirect" label={t("idn.sso.redirect")} value={view.redirect_url} />}
       <form onSubmit={save} className="space-y-3">

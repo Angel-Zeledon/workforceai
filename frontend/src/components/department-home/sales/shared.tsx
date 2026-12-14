@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { base64Of } from "@/lib/salesLogic";
@@ -50,11 +52,11 @@ export function Badge({ tone, children }: { tone: "ok" | "warn" | "err" | "mute"
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${c}`}>{children}</span>;
 }
 
-export function Section({ title, hint, children, actions }: { title: string; hint?: string; children: ReactNode; actions?: ReactNode }) {
+export function Section({ title, hint, children, actions, help }: { title: string; hint?: string; children: ReactNode; actions?: ReactNode; help?: ConceptId }) {
   return (
     <section className="mb-5">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="text-[14px] font-semibold text-ink">{title}</h3>
+        <h3 className="text-[14px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h3>
         <div className="ml-auto flex flex-wrap gap-2">{actions}</div>
       </div>
       {hint && <p className="mb-2 text-[12.5px] text-mute">{hint}</p>}

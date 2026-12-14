@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -35,7 +36,7 @@ export function DlpPanel({ officeId }: { officeId: string }) {
     <section className="grid gap-3 rounded-lg border border-line px-3 py-3" data-testid="dlp-panel" aria-label={t("dlp.title")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-[13px] font-semibold text-ink">{t("dlp.title")}</h3>
+          <h3 className="text-[13px] font-semibold text-ink">{t("dlp.title")} <ConceptHelp id="dlp" className="ml-1.5" /></h3>
           <p className="mt-0.5 text-[12.5px] leading-snug text-mute">{t("dlp.intro")}</p>
         </div>
         {view.can_change && !form && <button type="button" data-testid="dlp-new" className={btnPrimary} onClick={() => setForm({ draft: emptyDlpDraft("office", officeId) })}>{t("dlp.new")}</button>}
@@ -121,7 +122,7 @@ export function RuleForm({ detectors, initial, editing, busy, onSave, onCancel }
         ))}
       </fieldset>
       <fieldset className="grid gap-1">
-        <legend className="text-[12.5px] font-semibold text-ink">{t("dlp.f.detectors")}</legend>
+        <legend className="text-[12.5px] font-semibold text-ink">{t("dlp.f.detectors")} <ConceptHelp id="pii" className="ml-1.5" /></legend>
         {detectors.map((x) => (
           <label key={x.id} className="flex items-center gap-2 text-[12.5px] text-ink">
             <input type="checkbox" data-testid={`dlp-det-${x.id}`} checked={d.detectors.includes(x.id)} onChange={() => set({ detectors: toggleDetector(d.detectors, x.id) })} />{x.label}

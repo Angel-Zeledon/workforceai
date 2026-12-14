@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
@@ -58,7 +59,7 @@ function StructureDialog({ person, profile, people, canManage, onClose, onChange
       <h2 className="font-display text-lg font-semibold">{t("struct.title", { name: person.name })}</h2>
       {canManage && (
         <section className="mt-3 space-y-2 rounded-xl border border-line bg-panel2 p-3" data-testid="structure-kind">
-          <h3 className="text-sm font-semibold">{t("struct.kind.title")}</h3>
+          <h3 className="text-sm font-semibold">{t("struct.kind.title")} <ConceptHelp id="external" className="ml-1.5" /></h3>
           <p className="text-[11.5px] text-mute">{t("struct.kind.body")}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Labeled label={t("struct.kind.label")}>

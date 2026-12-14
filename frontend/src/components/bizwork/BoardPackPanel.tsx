@@ -31,7 +31,7 @@ export function BoardPackPanel() {
 
   return (
     <div className="grid gap-5" data-testid="bz-board">
-      <PanelHead title={t("bz.bp.title")} hint={t("bz.bp.hint")} />
+      <PanelHead title={t("bz.bp.title")} help="boardPack" hint={t("bz.bp.hint")} />
       <p className="rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-[12.5px] text-ink2">{t("bz.bp.sealed", { days: data?.draft_retention_days ?? 30 })}</p>
       <ErrorNote err={err} onRetry={reload} />
       {!data && !err && <Loading rows={2} />}

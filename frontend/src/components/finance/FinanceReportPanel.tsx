@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -86,7 +87,7 @@ export function FinanceReportPanel({ officeId, onSaved }: { officeId?: string; o
 
   return (
     <section className="rounded-[10px] border border-line bg-panel p-4" data-testid="finreport-panel">
-      <h3 className="text-sm font-semibold text-ink">{t("finreport.title")}</h3>
+      <h3 className="text-sm font-semibold text-ink">{t("finreport.title")} <ConceptHelp id="journalEntries" className="ml-1.5" /></h3>
       <p className="mt-1 text-xs text-muted">{t("finreport.hint")}</p>
       <label className="mt-3 block text-xs font-semibold text-ink">{t("finreport.kind")}
         <select className={`${inputCls} mt-1`} value={kind} onChange={(e) => { setKind(e.target.value as FinKind); setFiles({}); setAsk(null); setOut(null); setErr(""); }}>

@@ -47,7 +47,7 @@ export function AdminRetention() {
   const last = data?.policy.last_run_at;
   return (
     <div className="space-y-5" data-testid="adm-retention">
-      <Panel title={t("adm.ret.title")} body={t("adm.ret.body")}>
+      <Panel title={t("adm.ret.title")} help="docRetention" body={t("adm.ret.body")}>
         {err && <Notice kind="err">{err}</Notice>}
         {!owner && <Notice kind="warn">{t("adm.ret.ownerOnly")}</Notice>}
         <label className="flex items-center gap-2 text-[13px] text-ink">

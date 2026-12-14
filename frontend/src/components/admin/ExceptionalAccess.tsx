@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { Btn } from "../ui";
@@ -51,7 +52,7 @@ export function ExceptionalAccess() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6" data-testid="exceptional-access">
       <header>
-        <h2 className="font-display text-lg font-semibold">{t("func.xa.title")}</h2>
+        <h2 className="font-display text-lg font-semibold">{t("func.xa.title")} <ConceptHelp id="breakGlass" className="ml-1.5" /></h2>
         <p className="mt-1 text-xs text-mute">{t("func.xa.body")}</p>
       </header>
       {asks && (

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { branchApi } from "@/lib/branchApi";
@@ -43,7 +44,7 @@ export function CeilingDialog({ row, onClose, onDone }: { row: DirectionRow; onC
       {!view && err == null && <Loading rows={2} />}
       {view && (
         <>
-          <p className="text-[13px] text-ink2">{t("branch.ce.intro")}</p>
+          <p className="text-[13px] text-ink2">{t("branch.ce.intro")} <ConceptHelp id="autonomyCeiling" className="ml-1.5" /></p>
           <dl className="grid grid-cols-2 gap-2 text-[12.5px]">
             <div><dt className="text-mute">{t("branch.ce.own")}</dt><dd className="font-semibold">{label(view.own)}</dd></div>
             <div><dt className="text-mute">{t("branch.ce.inherited")}</dt><dd className="font-semibold">{view.inherited ? `${label(view.inherited)}${view.by?.name ? ` (${view.by.name})` : ""}` : t("branch.ce.noneOwn")}</dd></div>

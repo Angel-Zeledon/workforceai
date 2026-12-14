@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { findingKey, findingNote, orderFindings, type Finding, type Tone } from "@/lib/opsitLogic";
@@ -12,10 +14,10 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${toneCls[tone]}`}>{children}</span>;
 }
 
-export function Card({ title, hint, children, testid }: { title: string; hint?: string; children: ReactNode; testid?: string }) {
+export function Card({ title, hint, children, testid, help }: { title: string; hint?: string; children: ReactNode; testid?: string; help?: ConceptId }) {
   return (
     <section className="rounded-[10px] border border-line bg-panel p-3" data-testid={testid}>
-      <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
+      <h3 className="text-[13px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h3>
       {hint && <p className="mt-0.5 text-[12px] text-mute">{hint}</p>}
       <div className="mt-2 grid gap-2">{children}</div>
     </section>

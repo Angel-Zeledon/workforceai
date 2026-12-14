@@ -238,7 +238,7 @@ export function ApprovalsInbox() {
               </div>
             </>
           }>
-          {(cur.required_approvals ?? 1) > 1 && <p className="mt-2 text-[12px] text-ink2">{t("approvals.mobile.progress", { done: cur.decisions?.length ?? 0, total: cur.required_approvals ?? 1 })} · {t("approvals.mobile.doubleApproval")}</p>}
+          {(cur.required_approvals ?? 1) > 1 && <p className="mt-2 text-[12px] text-ink2">{t("approvals.mobile.progress", { done: cur.decisions?.length ?? 0, total: cur.required_approvals ?? 1 })} · {t("approvals.mobile.doubleApproval")}<ConceptHelp id="approvalChain" className="ml-1.5" /></p>}
           {cur.counterargument?.summary && (
             <div data-testid="inbox-devil-summary" className="mt-2 rounded-md border border-amber-600/30 bg-amber-500/10 px-2.5 py-1.5 text-[12px] text-amber-900">
               <div className="text-[10px] font-semibold uppercase tracking-wide">{t("approvals.devil.title")}</div>

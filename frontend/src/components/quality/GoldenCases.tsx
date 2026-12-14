@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { qualityApi, type GoldenCase, type GoldenRun } from "@/lib/qualityApi";
@@ -25,7 +26,7 @@ export function GoldenCases({ agentId, onChange }: { agentId: string; onChange: 
   return (
     <div data-testid="golden-cases" className="mt-3 border-t border-line pt-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[12px] font-semibold text-ink">{t("quality.golden.title")}</div>
+        <div className="text-[12px] font-semibold text-ink">{t("quality.golden.title")} <ConceptHelp id="evals" className="ml-1.5" /></div>
         {canWrite && !adding && <button type="button" data-testid="golden-add" className="text-[11px] font-medium text-accent" onClick={() => setAdding(true)}>{t("quality.golden.add")}</button>}
       </div>
       <p className="mt-0.5 text-[10.5px] text-mute">{t("quality.golden.help")}</p>

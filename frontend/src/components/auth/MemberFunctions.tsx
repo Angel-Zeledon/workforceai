@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useState } from "react";
 import { call } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -7,6 +8,8 @@ import { FUNCTIONS, toggleFunction } from "@/lib/functionsLogic";
 
 /** The functions of direction of one administrator (Administración → Personas). The server decides who may change them;
  * this only presents the choice. The owner always holds all of them. */
+const FUNC_HELP = { business: "dirBusiness", platform: "dirIT", compliance: "dirCompliance", finance: "dirFinance" } as const;
+
 export function MemberFunctions({ userId, role, functions, canEdit, onSaved }: {
   userId: string; role: string; functions: string[]; canEdit: boolean; onSaved: () => void;
 }) {
@@ -35,7 +38,7 @@ export function MemberFunctions({ userId, role, functions, canEdit, onSaved }: {
           {FUNCTIONS.map((f) => (
             <label key={f} className="flex items-start gap-2 text-xs text-ink2">
               <input type="checkbox" className="mt-0.5" checked={draft.includes(f)} onChange={() => setDraft(toggleFunction(draft, f))} />
-              <span><b className="text-ink">{t(`func.${f}`)}</b><span className="block text-[11px] text-mute">{t(`func.${f}.desc`)}</span></span>
+              <span><b className="text-ink">{t(`func.${f}`)}</b><ConceptHelp id={FUNC_HELP[f]} className="ml-1" /><span className="block text-[11px] text-mute">{t(`func.${f}.desc`)}</span></span>
             </label>
           ))}
           {err && <p role="alert" className="text-[11px] text-bad">{t("func.err")}</p>}

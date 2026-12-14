@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -69,7 +70,7 @@ function TeamCard({ officeId }: { officeId: string }) {
   if (!team) return null;
   return (
     <section className={card} data-testid="start-team">
-      <h2 className="text-[14px] font-semibold text-ink">{t("ds.team.title")}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{t("ds.team.title")} <ConceptHelp id="firstWeek" className="ml-1.5" /></h2>
       {!team.available ? <p className="text-[12.5px] text-mute">{team.reason === "not_in_wave" ? t("ds.team.wait") : t("ds.team.none")}</p> : (
         <>
           <p className="text-[12.5px] text-ink2">{t("ds.team.finished", { n: team.finished ?? 0, total: team.total ?? 0 })}</p>
@@ -103,7 +104,7 @@ function PracticeCard({ officeId }: { officeId: string }) {
   if (!st) return null;
   return (
     <section className={card} data-testid="start-practice">
-      <h2 className="text-[14px] font-semibold text-ink">{t("ds.practice.title")}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{t("ds.practice.title")} <ConceptHelp id="practice" className="ml-1.5" /></h2>
       <p className="text-[12.5px] text-mute">{st.on ? t("ds.practice.on", { n: st.files, path: st.path }) : t("ds.practice.off")}</p>
       <div>
         {st.on
@@ -127,7 +128,7 @@ function SuccessCard({ officeId }: { officeId: string }) {
   if (!v) return null;
   return (
     <section className={card} data-testid="start-success">
-      <h2 className="text-[14px] font-semibold text-ink">{t("ds.success.title")}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{t("ds.success.title")} <ConceptHelp id="successCriteria" className="ml-1.5" /></h2>
       <p className="text-[12.5px] text-mute">{t("ds.success.hint", { days: v.window_days })}</p>
       <ul className="grid gap-2">
         {v.criteria.map((c) => (
@@ -178,7 +179,7 @@ function ChampionCard({ officeId }: { officeId: string }) {
   if (!p) return null;
   return (
     <section className={card} data-testid="start-champions">
-      <h2 className="text-[14px] font-semibold text-ink">{t("ds.champ.title")}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{t("ds.champ.title")} <ConceptHelp id="champion" className="ml-1.5" /></h2>
       <p className="text-[12.5px] text-mute">{t("ds.champ.hint")}</p>
       <ul className="flex flex-wrap gap-x-4 gap-y-1">
         {p.people.map((m) => (
@@ -230,7 +231,7 @@ function Board({ b }: { b: ChampionBoard }) {
   };
   return (
     <div className="mt-2 grid gap-3 border-t border-line pt-3" data-testid="champion-board">
-      <h3 className="text-[13px] font-semibold text-ink">{t("ds.board.title")}</h3>
+      <h3 className="text-[13px] font-semibold text-ink">{t("ds.board.title")} <ConceptHelp id="pilot" className="ml-1.5" /></h3>
       <p className="text-[12.5px] text-ink2">{b.adoption_known ? t("ds.board.adoption", { active: b.active_people, people: b.people }) : t("ds.board.adoption.unknown")} {t("ds.board.week", { done: b.week_one_finished, started: b.week_one_started })}</p>
       {list(b.top_requests, "top", (r) => t("ds.board.uses", { n: r.uses }))}
       {list(b.proposals, "proposals", () => "")}

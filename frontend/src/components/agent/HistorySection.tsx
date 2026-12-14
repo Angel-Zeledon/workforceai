@@ -54,7 +54,7 @@ export function HistorySection({ id }: { id: string }) {
   const items = showAll ? list.versions : list.versions.slice(0, 8);
 
   return (
-    <Card title={t("hist.title")}>
+    <Card title={t("hist.title")} help="runLog">
       <div data-testid="agent-history" className="space-y-3">
         <p className="text-xs text-ink2">{t("hist.intro")}</p>
         {err && <p role="alert" className="text-xs text-err">{t(err)}</p>}

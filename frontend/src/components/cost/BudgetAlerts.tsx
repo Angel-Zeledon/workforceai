@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { alertKey, useCost, type BudgetAlert, type BudgetWarning } from "@/lib/cost";
 import { useT } from "@/lib/i18n";
@@ -36,7 +37,7 @@ function AlertCard({ alert }: { alert: BudgetAlert }) {
     <div data-testid={`cost-alert-${alert.scope}`} data-scope={alert.scope} role="alert"
       className="pointer-events-auto w-[min(440px,92vw)] rounded-xl border border-red-500/50 bg-panel p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-display text-sm font-semibold text-red-700">{t(`cost.alert.${alert.scope}.title`, vars)}</h3>
+        <h3 className="font-display text-sm font-semibold text-red-700">{t(`cost.alert.${alert.scope}.title`, vars)} <ConceptHelp id="budgetAlerts" className="ml-1.5" /></h3>
         <button type="button" onClick={() => hide(key)} aria-label={t("cost.alert.dismiss")} className="text-[11px] font-semibold text-mute hover:text-ink">{t("cost.alert.dismiss")}</button>
       </div>
       {alert.scope === "request" && reqText && <p className="mt-0.5 line-clamp-1 text-[11px] text-mute">{reqText}</p>}

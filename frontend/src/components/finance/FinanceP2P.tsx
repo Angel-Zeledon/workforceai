@@ -93,7 +93,7 @@ export function AuthorityPanel({ department = "" }: { department?: string }) {
   const shown = view ?? data;
   return (
     <div className="space-y-5" data-testid="fp-authority">
-      <Panel title={t("fp.auth.title")} body={t("fp.auth.body")}>
+      <Panel title={t("fp.auth.title")} help="authorityMatrix" body={t("fp.auth.body")}>
         <div ref={input} className="grid gap-3">
           <FilePick testid="fp-auth-file" label={t("fp.auth.file")} hint={t("fp.auth.file.hint")} accept=".xlsx,.csv,.txt" onFiles={(f) => { setFile(f[0] ?? null); setView(null); }} />
           <div className="flex flex-wrap gap-2">
@@ -175,7 +175,7 @@ function Who({ department }: { department: string }) {
     setChain(await financeP2PApi.who({ type: type.trim(), amount: parseAmount(amount) ?? 0, currency: cur.trim(), department: dept.trim(), supplier: supplier.trim() }));
   });
   return (
-    <Panel title={t("fp.who.title")} body={t("fp.who.body")} testid="fp-who">
+    <Panel title={t("fp.who.title")} help="sod" body={t("fp.who.body")} testid="fp-who">
       <div className={row}>
         <Field label={t("fp.who.type")}>
           <select data-testid="fp-who-type" value={type} onChange={(e) => setType(e.target.value)} className={inputCls}>
@@ -238,7 +238,7 @@ function Match({ department }: { department: string }) {
   });
   const res = out?.result;
   return (
-    <Panel title={t("fp.tw.title")} body={t("fp.tw.body")} testid="fp-match">
+    <Panel title={t("fp.tw.title")} help="threeWayMatch" body={t("fp.tw.body")} testid="fp-match">
       <div className={row}>
         <FilePick testid="fp-tw-po" label={t("fp.tw.po")} hint={t("fp.tw.po.hint")} accept=".xlsx,.csv,.txt" onFiles={(f) => setPo(f[0] ?? null)} />
         <FilePick testid="fp-tw-receipt" label={t("fp.tw.receipt")} hint={t("fp.tw.receipt.hint")} accept=".xlsx,.csv,.txt" multiple onFiles={setReceipts} />

@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { API_URL, MOCK } from "@/lib/config";
@@ -69,12 +71,12 @@ function fmtDate(iso: string | undefined, locale: string) {
   try { return new Date(iso).toLocaleString(locale === "en" ? "en-US" : "es-ES", { dateStyle: "long", timeStyle: "short" }); } catch { return iso; }
 }
 
-function Card({ icon, title, danger, children }: { icon: "doc" | "alert"; title: string; danger?: boolean; children: React.ReactNode }) {
+function Card({ icon, title, danger, children, help }: { icon: "doc" | "alert"; title: string; danger?: boolean; children: React.ReactNode; help?: ConceptId }) {
   return (
     <section className={`ac-rise rounded-xl border bg-panel p-5 ${danger ? "border-err/30" : "border-line"}`}>
       <div className="mb-3 flex items-center gap-3">
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${danger ? "bg-err/10 text-err" : "bg-accent-soft text-accent"}`}><Icon name={icon} size={18} /></span>
-        <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[14px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h2>
       </div>
       <div className="space-y-3 text-[13px] leading-relaxed text-ink2">{children}</div>
     </section>
@@ -181,7 +183,7 @@ export function DataPrivacy() {
         {!canExport && <p className="text-[12px] text-mute">{t("data.export.adminOnly")}</p>}
       </Card>
 
-      <Card icon="doc" title={t("person.mine.title")}>
+      <Card icon="doc" title={t("person.mine.title")} help="gdprPerson">
         <p>{t("person.mine.body")}</p>
         {mine === "done" && <p role="status" className="text-[12.5px] font-medium text-ok">{t("person.downloaded")}</p>}
         {(mine === "failed" || mine === "limited") && <ErrorLine msg={t(mine === "limited" ? "person.mine.limited" : "person.mine.failed")} />}

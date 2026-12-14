@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { trOrKey, useT } from "@/lib/i18n";
 import { argVars, codeKey } from "@/lib/serverText";
@@ -89,7 +90,7 @@ export function ReconReview({ officeId, openId }: { officeId: string; openId?: s
 
   return (
     <section className="rounded-[10px] border border-line bg-panel p-4" data-testid="recon-review">
-      <h3 className="text-sm font-semibold text-ink">{t("finreview.title")}</h3>
+      <h3 className="text-sm font-semibold text-ink">{t("finreview.title")} <ConceptHelp id="reconciliation" className="ml-1.5" /></h3>
       <p className="mt-1 text-xs text-muted">{t("finreview.hint")}</p>
       {err && <p role="alert" className="mt-2 text-xs text-red-600">{err}</p>}
       {msg && <p role="status" className="mt-2 text-xs text-ink2">{msg}</p>}

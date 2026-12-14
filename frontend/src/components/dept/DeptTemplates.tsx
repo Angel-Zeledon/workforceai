@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trOrKey, useT } from "@/lib/i18n";
 import { argVars, codeKey } from "@/lib/serverText";
@@ -224,7 +225,7 @@ export function GlossaryPanel({ scope, refId }: { scope: "office" | "company"; r
 
   return (
     <section className="grid gap-2" aria-label={t("gls.title")} data-testid="glossary-panel">
-      <h2 className="text-[14px] font-semibold text-ink">{t("gls.title")}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{t("gls.title")} <ConceptHelp id="glossary" className="ml-1.5" /></h2>
       <p className="text-[12.5px] text-mute">{t("gls.hint")}</p>
       {error && <p role="alert" className="rounded-lg bg-red-500/10 px-2 py-1.5 text-[12px] text-red-700">{error}</p>}
       {msg && <p className="text-[12px] text-accent">{msg}</p>}

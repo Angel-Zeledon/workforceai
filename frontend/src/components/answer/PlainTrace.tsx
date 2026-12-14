@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { fmtDateTime, useT } from "@/lib/i18n";
 import { fetchPlainTrace } from "@/lib/answerSourcesApi";
@@ -88,7 +89,7 @@ function PlainTraceModal({ requestId, agentName, fullHref, onClose }: { requestI
       {state.kind === "none" && <p role="alert" className="text-sm text-ink2">{t("plainTrace.unavailable")}</p>}
       {state.kind === "error" && <p role="alert" className="text-sm text-ink2">{t("plainTrace.loadFailed")}</p>}
       {state.kind === "ok" && <PlainTraceView trace={state.trace} agentName={agentName} />}
-      {fullHref && <p className="mt-3 border-t border-line pt-2 text-xs"><a href={fullHref} data-testid="plain-trace-full" className="font-medium text-accent underline-offset-2 hover:underline">{t("plainTrace.fullTrace")}</a></p>}
+      {fullHref && <p className="mt-3 border-t border-line pt-2 text-xs"><a href={fullHref} data-testid="plain-trace-full" className="font-medium text-accent underline-offset-2 hover:underline">{t("plainTrace.fullTrace")}</a><ConceptHelp id="whatDid" className="ml-1.5" /></p>}
     </Modal>
   );
 }

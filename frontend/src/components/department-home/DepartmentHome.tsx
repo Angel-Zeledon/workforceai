@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -143,7 +144,7 @@ function Home({ id }: { id?: string }) {
         </nav>
         <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate font-display text-[20px] font-semibold leading-tight text-ink sm:text-[22px]" data-testid="dept-name">{name}</h1>
+            <h1 className="truncate font-display text-[20px] font-semibold leading-tight text-ink sm:text-[22px]" data-testid="dept-name">{name}{o.general && <ConceptHelp id="general" className="ml-2" />}</h1>
             <p className="text-[12.5px] text-mute">{t("offices.leads", { names: o.leads.map((l) => l.name || "?").join(", ") || t("org.noHead") })}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -182,21 +183,21 @@ function Home({ id }: { id?: string }) {
         {(tab === "treasury" || tab === "compliance" || tab === "quality") && <TradesTab trade={tab} office={o} base={base} people={people} />}
         {tab === "people" && (
           <div className="grid gap-4" data-testid="dept-people">
-            <p className="text-[13px] text-mute">{t("dh.people.hint")}</p>
+            <p className="text-[13px] text-mute">{t("dh.people.hint")} <ConceptHelp id="leader" className="ml-1.5" /></p>
             {!admin && <LeadInvite officeId={o.id} action={inviteAction} />}
             <OfficesPanel officeId={o.id} people={people} onChanged={load} />
           </div>
         )}
         {tab === "agents" && (
           <div className="grid gap-3" data-testid="dept-agents">
-            <p className="text-[13px] text-mute">{t("dh.agents.hint")}</p>
+            <p className="text-[13px] text-mute">{t("dh.agents.hint")} <ConceptHelp id="agent" className="ml-1.5" /></p>
             <OfficeAgents id={o.id} canHire={canHire} onHire={() => setHire(true)} />
           </div>
         )}
         {tab === "folders" && (
           <div className="grid gap-2" data-testid="dept-folders">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] text-mute">{t("dh.folders.hint")}</p>
+              <p className="text-[13px] text-mute">{t("dh.folders.hint")} <ConceptHelp id="office" className="ml-1.5" /></p>
               <Link href={`/d/${encodeURIComponent(o.id)}`} prefetch={false} className={btnGhost}>{t("dh.folders.full")}</Link>
             </div>
             <div className="relative h-[70vh] min-h-[460px] overflow-hidden rounded-xl border border-line bg-panel"><div className="absolute inset-0 overflow-y-auto"><DepartmentDrive officeId={o.id} /></div></div>
@@ -208,7 +209,7 @@ function Home({ id }: { id?: string }) {
         {tab === "rules" && (
           <div className="grid gap-5" data-testid="dept-rules-tab">
             <section className="grid gap-2" aria-label={t("dh.rules.approvals")}>
-              <h2 className="text-[14px] font-semibold text-ink">{t("dh.rules.approvals")}</h2>
+              <h2 className="text-[14px] font-semibold text-ink">{t("dh.rules.approvals")} <ConceptHelp id="approval" className="ml-1.5" /></h2>
               <p className="text-[12.5px] text-mute">{t("dh.rules.approvals.hint")}</p>
               {!o.general && <DeptRules officeId={o.id} />}
               {!o.general && <DeptTiers officeId={o.id} />}

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n";
@@ -23,11 +24,11 @@ export function BudgetTab({ office, branch, onChanged }: { office: OfficeView; b
   const hasKids = (row?.children?.length ?? 0) > 0;
   return (
     <div className="grid gap-4" data-testid="dept-budget">
-      <p className="text-[13px] text-mute">{t("dh.budget.hint")}</p>
+      <p className="text-[13px] text-mute">{t("dh.budget.hint")} <ConceptHelp id="budget" className="ml-1.5" /></p>
       <OfficeBudget officeId={office.id} />
       {hasKids && row && (
         <section className="rounded-xl border border-line bg-panel p-4" data-testid="dept-budget-split">
-          <h2 className="text-[14px] font-semibold text-ink">{t("dh.budget.split")}</h2>
+          <h2 className="text-[14px] font-semibold text-ink">{t("dh.budget.split")} <ConceptHelp id="subdepartment" className="ml-1.5" /></h2>
           <p className="mb-3 mt-1 text-[12.5px] text-mute">{t("dh.budget.split.hint")}</p>
           <button type="button" className={btnGhost} onClick={() => setSplit(true)}>{t("dh.budget.split.button")}</button>
         </section>
@@ -52,7 +53,7 @@ export function SubsTab({ office, branch, onChanged }: { office: OfficeView; bra
   };
   return (
     <div className="grid gap-4" data-testid="dept-subs">
-      <p className="text-[13px] text-mute">{t("dh.subs.hint")}</p>
+      <p className="text-[13px] text-mute">{t("dh.subs.hint")} <ConceptHelp id="deptTree" className="ml-1.5" /></p>
       {office.can_create_child && (
         <div className="flex flex-wrap items-center gap-2" data-testid="dept-sub-create">
           <input aria-label={t("offices.tree.subName")} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t("offices.tree.subName")} className={inputCls} />
