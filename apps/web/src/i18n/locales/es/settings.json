@@ -403,6 +403,8 @@
       "agentMemoryItems": "Elementos de memoria de agentes",
       "openRequests": "Solicitudes abiertas a ciencia de datos",
       "materializations": "Conjuntos de datos materializados",
+      "predSinks": "Tablas de predicciones",
+      "predSinkRows": "Filas de predicciones guardadas hoy",
       "fleetActionsToday": "Acciones de flota hoy",
       "runbooks": "Runbooks",
       "breachWorkflows": "Flujos por incumplimiento",
@@ -1797,7 +1799,11 @@
       "alertGrouped": "Una alerta necesita un solo número: quita la agrupación.",
       "delivery": "Elige al menos un destinatario o activa el webhook.",
       "savedQuery": "Elige una consulta guardada.",
-      "dashboard": "Elige un panel."
+      "dashboard": "Elige un panel.",
+      "deployment": "Elige un despliegue.",
+      "measure": "Elige un número.",
+      "kpiDays": "Los días deben ser un número entero de 1 a 365.",
+      "alertText": "El estado de deriva es texto, así que no puede lanzar una alerta. Elige un valor numérico."
     },
     "subjectMetric": "{{metric}} de {{source}}",
     "subjectQuestion": "Pregunta guardada sobre {{source}}",
@@ -1844,6 +1850,11 @@
     "savedQuery": "Consulta guardada",
     "dashboard": "Panel",
     "noSavedQueries": "Todavía no hay consultas guardadas. Guarda una en el editor SQL.",
-    "noDashboards": "Todavía no hay paneles. Crea uno en Paneles."
+    "noDashboards": "Todavía no hay paneles. Crea uno en Paneles.",
+    "kindDeployment": "Un número de un despliegue",
+    "deployment": "Despliegue",
+    "deploymentMeasure": "Número",
+    "deploymentDays": "Días hacia atrás",
+    "subjectDeployment": "{{measure}} de un despliegue"
   }
 }

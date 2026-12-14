@@ -8,6 +8,7 @@ import { errorMessage } from '@/api/client';
 import { batchDefinitionsApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { PredictionSinkHint } from '@/components/deploy/PredictionSinkCard';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
 
@@ -70,6 +71,7 @@ export function SavedBatchCard({
     >
       <div className="space-y-3">
         <p className="max-w-3xl text-[13px] text-ink-600 dark:text-ink-300">{t('savedBatch.intro')}</p>
+        <PredictionSinkHint deploymentId={deploymentId} />
         <input
           ref={fileRef}
           type="file"

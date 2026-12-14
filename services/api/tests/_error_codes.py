@@ -45,6 +45,8 @@ HELPERS = {
     "RefError",
     "InteropError",
     "AgentError",
+    "sink_error",
+    "WriteFrameError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -119,6 +121,9 @@ EXTRA = {
     "fleet_not_dedicated": "It does not run on a dedicated serving runtime.",
     "fleet_runtime_already_in_batch": "Its runtime is already in this batch.",
     "fleet_target_failed": "The action failed because of an unexpected error.",
+    # Prediction sink: stored on the sink / destination row (``pred_sink.hooks`` / ``writeback``), never raised.
+    "pred_sink_ingest_failed": "The latest predictions could not be added to the published table.",
+    "pred_sink_write_failed": "The predictions could not be written to the database.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.

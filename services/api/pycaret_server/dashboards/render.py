@@ -292,7 +292,7 @@ def render(
     eff = effective_filters(spec, request_values)
     last_use: dict[str, int] = {}
     for i, p in enumerate(spec["panels"]):
-        if p["kind"] != "text" and "saved_query_id" not in p:
+        if p["kind"] != "text" and "saved_query_id" not in p and "kpi_source" not in p:
             last_use[p["data_source_id"]] = i
     cache: dict[str, tuple[Any, executor.Prepared, dict[str, Any]] | ApiError] = {}
     out_panels: list[dict[str, Any]] = []
@@ -308,6 +308,21 @@ def render(
                 remaining = settings.dashboard_render_seconds - (time.monotonic() - started)
                 if remaining <= 0:
                     raise _panel_deadline(settings.dashboard_render_seconds)
+                if "kpi_source" in panel:
+                    kpi_runner = query_seam.get_kpi_runner()
+                    if kpi_runner is None:
+                        raise ApiError(
+                            status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            "dashboard_kpi_unavailable",
+                            "deployment KPIs are not available on this server",
+                        )
+                    got = kpi_runner.run(
+                        db, user, workspace_id, panel["kpi_source"], series=panel["kind"] != "kpi"
+                    )
+                    res.update(_shape(panel, {"columns": got["columns"], "kinds": got["kinds"], "rows": got["rows"]}))
+                    res["skipped_filters"] = [f["id"] for f in spec["filters"]]
+                    out_panels.append(res)
+                    continue
                 if "saved_query_id" in panel:
                     runner = query_seam.get_runner()
                     if runner is None:

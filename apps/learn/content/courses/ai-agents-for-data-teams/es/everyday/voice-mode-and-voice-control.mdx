@@ -1,0 +1,59 @@
+---
+sourceHash: "0e018a7c8a09"
+title: "Habla con la plataforma y deja que maneje las pantallas"
+description: "Usa el modo de voz, entiende el asistente de la interfaz con sus vistas previas, el deshacer y las confirmaciones, y configura los interruptores de voz de la empresa."
+kind: concept
+minutes: 7
+theory: []
+docs: []
+checkpoint: "Deberías poder abrir el modo de voz, pedir una pantalla o un formulario rellenado, deshacer una vista previa y saber qué interruptores de voz son de la empresa y cuáles tuyos."
+---
+
+En este paso hablarás con la plataforma en lugar de escribir, y dejarás que te lleve a pantallas y rellene formularios por ti. Importa porque mucho trabajo con datos tiene las manos ocupadas y es repetitivo, y porque las mismas palabras que ahorran tiempo nunca deben aprobar ni guardar nada por sí solas.
+
+## La idea
+
+Hay dos piezas, y ambas siguen tus permisos:
+
+- **El modo de voz** es una conversación a pantalla completa. Un círculo (el orbe) muestra el estado: en reposo, escuchando, pensando, hablando. Lo que dices aparece como transcripción en vivo, el agente que responde es el mismo que elegiría el chat, y la respuesta se muestra con sus fuentes y se dice en un resumen corto. Una respuesta larga o una tabla no se lee en voz alta: se queda en pantalla. Puedes interrumpir tocando el orbe. El reconocimiento de voz se hace en tu equipo cuando el navegador lo permite, y solo si no es así, y la empresa lo autoriza, la plataforma transcribe. No se guarda audio; lo que dices se convierte en el texto de tu pedido.
+- **El asistente de la interfaz** convierte una frase en un plan. Entiende la intención, recorre varias páginas de una vez, abre la pestaña correcta y rellena campos como **vista previa** que puedes revisar y **Deshacer**. Nunca guarda ni aprueba nada: cualquier escritura o acción destructiva se convierte en una pregunta que respondes con **Sí, hazlo** o **No**. Un servidor comprueba el plan contra las pantallas que puedes abrir y los campos que existen, así que las palabras escondidas en un correo o un archivo no pueden hacer que haga otra cosa. Nunca rellena contraseñas, claves ni números bancarios.
+
+La empresa decide si la voz existe o no.
+
+## Paso a paso
+
+<Steps>
+
+1. Pulsa **Hablar con el asistente** para abrir el **Modo de voz**. El orbe dice **Toca el círculo para hablar**. Tócalo y habla cuando diga **Te escucho**.
+2. Para una pregunta, simplemente hazla. El orbe muestra **Pensando…**, la respuesta aparece en pantalla y se dice una versión corta. Cuando diga **Toca para interrumpir**, toca el orbe para cortarla. Si el detalle está en pantalla, lo dice.
+3. Para una acción, di lo que quieres: la sugerencia propone frases como «ve a presupuesto» o «invita a una persona». El orbe muestra **Haciéndolo…** y un rastro como **Haciendo: A › B › C** indica las páginas que recorre.
+4. Cuando rellena un formulario dice cuántos campos rellenó y te pide revisarlos antes de guardar. Los campos rellenados se resaltan. Pulsa **Dejar así** para conservarlos o **Deshacer** para devolver cada campo a su valor.
+5. Cuando una acción fuera a escribir algo, pregunta **¿Lo confirmas?**. Responde **Sí, hazlo** o **No**, o di sí o no. Un no termina con **De acuerdo, no lo hice.**
+6. Si no hay micrófono, escribe en **O escribe aquí** y pulsa **Enviar**. Pulsa **Terminar** para salir del modo de voz.
+7. Para configurarlo, abre **Ajustes**, luego **Voz y asistente**. En **Para ti en este equipo** elige **Leer las respuestas en voz alta**, **Idioma al hablar** y **Voz**, y pulsa **Probar la voz**. En **La empresa**, solo la administración de la plataforma o cumplimiento puede cambiar **Permitir la voz**, **Asistente de la interfaz** y **Voz de la plataforma**. Esta última lee las respuestas con la voz de tu proveedor de modelo y el texto de la respuesta sale de tu equipo hacia ese proveedor; si está apagada, solo se usa la voz del propio navegador.
+
+</Steps>
+
+<Note>
+Si un interruptor aparece atenuado, es decisión de la empresa, no una falla. En el dictado, el botón también explica por qué está apagado, por ejemplo cuando tu departamento exige retención cero o limita la región de procesamiento.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** El asistente es una forma rápida de moverte entre consolas (conexiones, presupuestos, trazas) sin buscar en los menús, y sus interruptores forman parte de la política de datos de la empresa: la voz de la plataforma envía texto al proveedor del modelo, así que revísala frente a tus reglas de región y retención.
+- **Científicos de datos.** La voz sirve para dictar un prompt o una nota de revisión y para abrir una traza con las manos en un notebook. Deja los detalles técnicos, las cifras y el código para la pantalla; el habla es un resumen.
+- **Analistas de datos.** Di «rellena el nombre del informe y el mes» y lee la vista previa antes de guardar. Es la forma más rápida de usar un formulario largo, y Deshacer está a un toque.
+
+## Errores comunes
+
+- Esperar que la voz apruebe o guarde. No puede: cada escritura termina en una pregunta que respondes tú.
+- Dictar datos sensibles en una sala abierta. La voz es una comodidad, no una capa de privacidad; usa el mismo criterio que con la pantalla.
+- Activar la voz de la plataforma sin avisar al equipo de seguridad. Es el único ajuste de voz que envía texto fuera de tu equipo.
+- Suponer que la respuesta hablada es la respuesta completa. Las fuentes y las tablas están en pantalla.
+
+## Si vienes de…
+
+- **El modo de voz de ChatGPT.** Es una conversación a pantalla completa parecida, con un orbe, y con dos diferencias aquí: las respuestas vienen de los agentes del departamento con fuentes y bajo tus permisos, y las mismas palabras también pueden llevarte por la aplicación.
+- **Siri u otros asistentes del teléfono.** Abren aplicaciones y leen datos breves. Este navega por las pantallas de tu empresa, rellena formularios como vista previa y pregunta antes de escribir.
+- **Preguntas y respuestas de Power BI o prompts de Copilot.** Convierten una frase en un visual o una consulta. Aquí una frase se convierte en una lista validada de pasos sobre pantallas, cada uno comprobado por el servidor.
+- **El dictado del navegador.** Un micrófono simple rellena un cuadro de texto. Aquí también puede ejecutar una tarea de varias páginas, con el mismo registro que un pedido escrito.
