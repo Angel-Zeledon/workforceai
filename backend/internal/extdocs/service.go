@@ -26,7 +26,11 @@ func DefaultFactory(c Connection, s Secret) (Connector, error) {
 		}
 		return &Graph{TenantID: c.Config.TenantID, ClientID: c.Config.ClientID, ClientSecret: s.ClientSecret, SiteIDs: c.Config.SiteIDs, DriveIDs: c.Config.DriveIDs}, nil
 	case Google:
-		return NewDriveAPI(s.ServiceAccountJSON, c.Config)
+		d, err := NewDriveAPI(s.ServiceAccountJSON, c.Config)
+		if err == nil {
+			d.OAuthClientID, d.OAuthClientSecret = c.Config.OAuthClientID, s.OAuthClientSecret
+		}
+		return d, err
 	}
 	return nil, ErrInvalid
 }
@@ -46,6 +50,15 @@ type ServiceConfig struct {
 	// Orgs lists the organizations the background rounds walk (nil = none). Postgres hides other tenants' rows, so
 	// the list comes from outside the store.
 	Orgs func(ctx context.Context) ([]string, error)
+	// Users keeps the personal accounts people connect (nil = the feature is off and every search uses the app).
+	Users UserStore
+	// IsMember says whether a person is still an active member of the organization (nil = always). A person who is not
+	// never has their token used.
+	IsMember func(ctx context.Context, org, userID string) bool
+	// AppURL is where the browser returns after the source's consent screen (the Archivos screen).
+	AppURL string
+	// RedirectURL is the public address of the OAuth callback people return to after consenting.
+	RedirectURL string
 	// Audit records who changed what.
 	Audit func(ctx context.Context, org, actor, action string, details map[string]any)
 	Now   func() time.Time
@@ -68,6 +81,7 @@ type Service struct {
 	running  map[string]bool
 	idents   map[string]cachedIdentity
 	connCash map[string]cachedConnector
+	rlocks   map[string]*sync.Mutex
 	wg       sync.WaitGroup
 }
 
@@ -205,6 +219,12 @@ func (s *Service) Connect(ctx context.Context, org, actor string, p Provider, cf
 	if p == Google && cfg.Domain == "" {
 		_, cfg.Domain, _ = strings.Cut(cfg.SyncUser, "@")
 	}
+	cfg.OAuthClientID = strings.TrimSpace(cfg.OAuthClientID)
+	switch cfg.AuthMode {
+	case "", AuthAppOnly, AuthPrefer, AuthRequired:
+	default:
+		return ErrInvalid
+	}
 	if p == M365 && (cfg.TenantID == "" || cfg.ClientID == "") || p == Google && (cfg.SyncUser == "" || !strings.Contains(cfg.SyncUser, "@")) {
 		return ErrInvalid
 	}
@@ -213,13 +233,27 @@ func (s *Service) Connect(ctx context.Context, org, actor string, p Provider, cf
 		return err
 	}
 	have := err == nil
-	if sec == (Secret{}) {
+	if sec == (Secret{}) || p == Google && sec.ServiceAccountJSON == "" {
 		if !have {
 			return ErrInvalid
 		}
-		if sec, err = s.secretOf(ctx, old); err != nil {
+		prev, err := s.secretOf(ctx, old)
+		if err != nil {
 			return err
 		}
+		if sec == (Secret{}) {
+			sec = prev
+		} else { // only the OAuth client secret was sent: keep the service account
+			sec.ServiceAccountJSON = prev.ServiceAccountJSON
+		}
+	}
+	if p == Google && sec.OAuthClientSecret == "" && have && cfg.OAuthClientID != "" && cfg.OAuthClientID == old.Config.OAuthClientID {
+		if prev, perr := s.secretOf(ctx, old); perr == nil {
+			sec.OAuthClientSecret = prev.OAuthClientSecret // an empty secret keeps the one saved
+		}
+	}
+	if cfg.AuthMode == AuthRequired && (p == Google && (cfg.OAuthClientID == "" || sec.OAuthClientSecret == "")) {
+		return ErrInvalid // nobody could ever connect: the source would show nothing to anybody
 	}
 	c := Connection{Org: org, Provider: p, Config: cfg, ConnectedBy: actor, CreatedAt: s.cfg.Now()}
 	if have {
@@ -250,6 +284,7 @@ func (s *Service) Disconnect(ctx context.Context, org, actor string, p Provider)
 	if _, err := s.cfg.Store.Connection(ctx, org, p); err != nil {
 		return err
 	}
+	s.revokeProvider(ctx, org, p)
 	if err := s.cfg.Store.DeleteConnection(ctx, org, p); err != nil {
 		return err
 	}
@@ -288,6 +323,9 @@ type Status struct {
 	Indexed   int         `json:"indexed"`
 	Excluded  int         `json:"excluded_by_label"`
 	Labels    []LabelStat `json:"labels"`
+	// AuthMode and PeopleConnected: how people's own permissions are enforced and how many connected a personal account.
+	AuthMode        string `json:"auth_mode"`
+	PeopleConnected int    `json:"people_connected"`
 }
 
 // Statuses lists both sources, connected or not.
@@ -303,7 +341,10 @@ func (s *Service) Statuses(ctx context.Context, org string) ([]Status, error) {
 		case err != nil:
 			return nil, err
 		}
-		st.Connected, st.Config, st.LastError = true, c.Config, c.LastError
+		st.Connected, st.Config, st.LastError, st.AuthMode = true, c.Config, c.LastError, ModeOf(c)
+		if s.cfg.Users != nil {
+			st.PeopleConnected, _ = s.cfg.Users.CountUserConns(ctx, org, p)
+		}
 		if !c.LastSync.IsZero() {
 			t := c.LastSync
 			st.LastSync = &t
@@ -759,11 +800,23 @@ func (s *Service) Search(ctx context.Context, org string, q SearchQuery) ([]Hit,
 		if err != nil {
 			continue
 		}
+		if q.Person != "" {
+			if d, ok := s.delegator(ctx, c); ok {
+				if hits, used := s.searchDelegated(ctx, c, conn, d, q); used {
+					all = append(all, hits...)
+					continue
+				}
+				if ModeOf(c) == AuthRequired {
+					continue // no personal account, no documents: there is no fallback to the company's app
+				}
+			}
+		}
 		keys, email, ok := s.who(ctx, c, conn, q)
 		if !ok {
 			continue
 		}
-		hits, err := s.searchOne(ctx, c, conn, keys, email, q)
+		check := func(id string) bool { return s.stillReadable(ctx, c, conn, id, email, keys) }
+		hits, err := s.searchOne(ctx, c, check, keys, q)
 		if err != nil {
 			s.cfg.Log.Warn("extdocs: search failed", "org", org, "provider", c.Provider, "code", code(err))
 			continue
@@ -787,7 +840,7 @@ func (s *Service) Search(ctx context.Context, org string, q SearchQuery) ([]Hit,
 
 const candidateCap = 5000
 
-func (s *Service) searchOne(ctx context.Context, c Connection, conn Connector, keys []string, email string, q SearchQuery) ([]Hit, error) {
+func (s *Service) searchOne(ctx context.Context, c Connection, stillReadable func(id string) bool, keys []string, q SearchQuery) ([]Hit, error) {
 	st := s.cfg.Store
 	kw, err := st.Keyword(ctx, c.Org, c.Provider, keys, q.Query, 50)
 	if err != nil {
@@ -837,7 +890,7 @@ func (s *Service) searchOne(ctx context.Context, c Connection, conn Connector, k
 			continue
 		}
 		seen[r.Key.FileID] = true
-		if !s.stillReadable(ctx, c, conn, r.Key.FileID, email, keys) {
+		if !stillReadable(r.Key.FileID) {
 			continue
 		}
 		d, p, err := st.Passage(ctx, c.Org, c.Provider, r.Key.FileID, r.Key.Idx)
@@ -919,7 +972,21 @@ func (s *Service) ListFor(ctx context.Context, org, person, q string, limit int)
 		if err != nil {
 			continue
 		}
-		keys, _, ok := s.who(ctx, c, conn, SearchQuery{Person: person})
+		var keys []string
+		var ok bool
+		if d, dok := s.delegator(ctx, c); dok {
+			if access, aok := s.userAccess(ctx, c, d, person); aok {
+				if email, err := s.personEmail(ctx, c.Org, person); err == nil {
+					keys, ok = s.delegatedKeys(ctx, c, conn, d, access, person, email)
+				}
+			}
+			if !ok && ModeOf(c) == AuthRequired {
+				continue
+			}
+		}
+		if !ok {
+			keys, _, ok = s.who(ctx, c, conn, SearchQuery{Person: person})
+		}
 		if !ok {
 			continue
 		}

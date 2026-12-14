@@ -40,14 +40,17 @@ type Options struct {
 	RedirectURL string
 	// AppURL is where the browser lands after the callback (the login page of the frontend).
 	AppURL string
+	// SAMLBase is the public base of the per-organization SAML endpoints (".../api/v1/sso/saml"): the service provider
+	// entity id, the assertion consumer URL and the metadata URL of an organization hang under it.
+	SAMLBase string
 	// AllowHTTPIssuer permits http:// issuers (tests and local IdPs only).
 	AllowHTTPIssuer bool
 	// Gate (optional) can veto a sign-in after the identity is proven, e.g. an account that SCIM deprovisioned.
 	Gate func(ctx context.Context, orgID, email string) error
 	// ClaimNames (optional) returns the names of the claims that carry the department and the manager ("" = unused).
 	ClaimNames func(ctx context.Context, orgID string) (department, manager string)
-	Audit func(ctx context.Context, orgID, actor, action string, details map[string]any)
-	Now   func() time.Time
+	Audit      func(ctx context.Context, orgID, actor, action string, details map[string]any)
+	Now        func() time.Time
 }
 
 // Service holds the SSO logic. Safe for concurrent use.
@@ -206,6 +209,11 @@ func (s *Service) DeleteConfig(ctx context.Context, orgID, actor string) error {
 	if err := s.o.Store.DeleteConfig(ctx, orgID); err != nil {
 		return err
 	}
+	if c, err := s.o.Store.GetSAML(ctx, orgID); err == nil && c.Enabled {
+		// SAML still signs people in: the enforcement stays.
+		s.o.Audit(ctx, orgID, actor, "sso.config_deleted", nil)
+		return nil
+	}
 	if p, _ := s.o.Store.GetPolicy(ctx, orgID); p.EnforceSSO {
 		p.EnforceSSO, p.UpdatedBy, p.UpdatedAt = false, actor, s.o.Now().UTC()
 		_ = s.o.Store.PutPolicy(ctx, p)
@@ -282,7 +290,8 @@ func (s *Service) GetPolicy(ctx context.Context, orgID string) (Policy, error) {
 func (s *Service) SetPolicy(ctx context.Context, orgID, actor string, requireMFA, enforceSSO bool) (Policy, error) {
 	if enforceSSO {
 		c, err := s.o.Store.GetConfig(ctx, orgID)
-		if err != nil || !c.Enabled {
+		sc, serr := s.o.Store.GetSAML(ctx, orgID)
+		if (err != nil || !c.Enabled) && (serr != nil || !sc.Enabled) {
 			return Policy{}, ErrPolicyNeedsSSO
 		}
 		if n, _ := s.verifiedCount(ctx, orgID); n == 0 {
@@ -347,7 +356,10 @@ func (s *Service) orgFor(ctx context.Context, email string) (Config, error) {
 // Available reports whether the address belongs to a domain with SSO switched on. It answers only yes or no: it never
 // says which organization, so the endpoint cannot be used to map customers.
 func (s *Service) Available(ctx context.Context, email string) bool {
-	_, err := s.orgFor(ctx, email)
+	if _, err := s.orgFor(ctx, email); err == nil {
+		return true
+	}
+	_, err := s.samlFor(ctx, email)
 	return err == nil
 }
 
@@ -355,6 +367,9 @@ func (s *Service) Available(ctx context.Context, email string) bool {
 func (s *Service) Start(ctx context.Context, email string) (string, error) {
 	c, err := s.orgFor(ctx, email)
 	if err != nil {
+		if sc, serr := s.samlFor(ctx, email); serr == nil {
+			return s.startSAML(ctx, sc, email)
+		}
 		return "", err
 	}
 	d, err := s.discover(ctx, c.Issuer, false)
@@ -445,17 +460,10 @@ func (s *Service) identityOf(ctx context.Context, c Config, cl Claims) (auth.Fed
 	if cl.EmailVerified == nil && !c.AllowUnverifiedEmail {
 		return auth.FederatedIdentity{}, ErrEmailUnverified
 	}
-	org, err := s.o.Store.OrgForVerifiedDomain(ctx, domainOf(email))
-	if err != nil || org != c.OrgID {
-		return auth.FederatedIdentity{}, ErrDomain
+	id, err := s.federated(ctx, c, email, cl.Name, "oidc")
+	if err != nil {
+		return auth.FederatedIdentity{}, err
 	}
-	if s.o.Gate != nil {
-		if err := s.o.Gate(ctx, c.OrgID, email); err != nil {
-			return auth.FederatedIdentity{}, auth.ErrForbidden
-		}
-	}
-	jit, role := s.joinRules(ctx, c)
-	id := auth.FederatedIdentity{OrgID: c.OrgID, Email: email, Name: cl.Name, Provider: "oidc", Role: role, JIT: jit}
 	if s.o.ClaimNames != nil {
 		// The organization maps claims of the token to the department and the manager (directory.Settings). They are
 		// signed by the IdP like the rest of the token; only a claim that is present is passed on.
@@ -470,6 +478,25 @@ func (s *Service) identityOf(ctx context.Context, c Config, cl Claims) (auth.Fed
 		}
 	}
 	return id, nil
+}
+
+// federated is what every protocol shares once the identity provider's proof is verified: the address must be on a
+// domain this organization verified, and the gate (e.g. SCIM deprovisioning) may still say no.
+func (s *Service) federated(ctx context.Context, c Config, email, name, provider string) (auth.FederatedIdentity, error) {
+	if domainOf(email) == "" {
+		return auth.FederatedIdentity{}, ErrEmailUnverified
+	}
+	org, err := s.o.Store.OrgForVerifiedDomain(ctx, domainOf(email))
+	if err != nil || org != c.OrgID {
+		return auth.FederatedIdentity{}, ErrDomain
+	}
+	if s.o.Gate != nil {
+		if err := s.o.Gate(ctx, c.OrgID, email); err != nil {
+			return auth.FederatedIdentity{}, auth.ErrForbidden
+		}
+	}
+	jit, role := s.joinRules(ctx, c)
+	return auth.FederatedIdentity{OrgID: c.OrgID, Email: email, Name: name, Provider: provider, Role: role, JIT: jit}, nil
 }
 
 func (s *Service) redeemCode(ctx context.Context, c Config, d Discovery, code, verifier string) (string, error) {
@@ -523,9 +550,19 @@ func (s *Service) Exchange(ctx context.Context, code string) (auth.FederatedIden
 		return auth.FederatedIdentity{}, auth.ErrInvalidToken
 	}
 	// Re-check the live rules: SSO may have been switched off in the 60 seconds since the callback.
-	c, err := s.o.Store.GetConfig(ctx, p.OrgID)
-	if err != nil || !c.Enabled {
-		return auth.FederatedIdentity{}, auth.ErrForbidden
+	var c Config
+	if p.Identity.Provider == "saml" {
+		sc, err := s.o.Store.GetSAML(ctx, p.OrgID)
+		if err != nil || !sc.Enabled {
+			return auth.FederatedIdentity{}, auth.ErrForbidden
+		}
+		c = Config{OrgID: sc.OrgID, JIT: sc.JIT, DefaultRole: sc.DefaultRole}
+	} else {
+		oc, err := s.o.Store.GetConfig(ctx, p.OrgID)
+		if err != nil || !oc.Enabled {
+			return auth.FederatedIdentity{}, auth.ErrForbidden
+		}
+		c = oc
 	}
 	id := p.Identity
 	if s.o.Gate != nil {
@@ -548,6 +585,8 @@ func ErrorCode(err error) string {
 		return "email_unverified"
 	case errors.Is(err, ErrDomain):
 		return "domain"
+	case errors.Is(err, ErrSAML):
+		return "token"
 	case errors.Is(err, ErrTokenExpired), errors.Is(err, ErrToken), errors.Is(err, ErrIssuer), errors.Is(err, ErrAudience),
 		errors.Is(err, ErrNonce), errors.Is(err, ErrAlg), errors.Is(err, ErrSignature), errors.Is(err, ErrNoKey):
 		return "token"

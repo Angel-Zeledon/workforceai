@@ -16,6 +16,7 @@ type MemStore struct {
 	states map[string]OAuthState
 	used   map[string]bool
 	holds  map[string]Hold // org/id
+	utok   map[string]UserToken
 }
 
 // NewMemStore creates an empty store.
@@ -84,6 +85,82 @@ func (m *MemStore) ConsumeOAuthState(_ context.Context, h string, now time.Time)
 	}
 	m.used[h] = true
 	return s, nil
+}
+
+var _ UserTokenStore = (*MemStore)(nil)
+
+func utKey(org, conn, user string) string { return org + "|" + conn + "|" + user }
+
+func (m *MemStore) GetUserToken(_ context.Context, org, connID, userID string) (UserToken, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.utok[utKey(org, connID, userID)]
+	if !ok {
+		return UserToken{}, ErrNotFound
+	}
+	return t, nil
+}
+
+func (m *MemStore) PutUserToken(_ context.Context, t UserToken) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.utok == nil {
+		m.utok = map[string]UserToken{}
+	}
+	m.utok[utKey(t.OrgID, t.ConnectionID, t.UserID)] = t
+	return nil
+}
+
+func (m *MemStore) DeleteUserToken(_ context.Context, org, connID, userID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.utok, utKey(org, connID, userID))
+	return nil
+}
+
+func (m *MemStore) takeWhere(f func(UserToken) bool) []UserToken {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []UserToken
+	for k, t := range m.utok {
+		if f(t) {
+			out = append(out, t)
+			delete(m.utok, k)
+		}
+	}
+	return out
+}
+
+func (m *MemStore) TakeUserTokens(_ context.Context, org, userID string) ([]UserToken, error) {
+	return m.takeWhere(func(t UserToken) bool { return t.OrgID == org && t.UserID == userID }), nil
+}
+
+func (m *MemStore) TakeConnectionTokens(_ context.Context, org, connID string) ([]UserToken, error) {
+	return m.takeWhere(func(t UserToken) bool { return t.OrgID == org && t.ConnectionID == connID }), nil
+}
+
+func (m *MemStore) ListUserTokens(_ context.Context, org, userID string) ([]UserToken, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []UserToken
+	for _, t := range m.utok {
+		if t.OrgID == org && t.UserID == userID {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func (m *MemStore) CountConnectionTokens(_ context.Context, org, connID string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, t := range m.utok {
+		if t.OrgID == org && t.ConnectionID == connID {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (m *MemStore) UpsertGrant(_ context.Context, g Grant) error {

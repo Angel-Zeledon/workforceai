@@ -186,7 +186,14 @@ func wireConnections(ctx context.Context, cfg config.Config, log *slog.Logger, p
 	}
 	cs, err := connections.NewService(connections.Config{Store: cstore, Vault: v, Apps: apps, Suspects: sus,
 		Providers: providers, Audit: audit, Emit: emit, AdminCount: adminCount, UIBase: cfg.UIBaseURL, RedirectURL: cfg.OAuthRedirectURL,
-		SourceTransport: customapi.Transport(allowPrivate), ProviderEnabled: cfg.VendorIntegrations.Enabled})
+		SourceTransport: customapi.Transport(allowPrivate), ProviderEnabled: cfg.VendorIntegrations.Enabled,
+		IsMember: func(c context.Context, org, userID string) bool { // a person who left never has their own login used
+			if authStore == nil {
+				return true
+			}
+			_, err := authStore.GetMembership(c, org, userID)
+			return err == nil
+		}})
 	if err != nil {
 		return connWiring{}, err
 	}

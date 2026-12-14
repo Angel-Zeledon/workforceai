@@ -61,6 +61,11 @@ function AgentTag({ id }: { id: string }) {
       style={{ opacity: 0 }}
     >
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={agent.name}
+        aria-pressed={selected}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); select(id); } }}
         onClick={(e) => { e.stopPropagation(); select(id); }}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}

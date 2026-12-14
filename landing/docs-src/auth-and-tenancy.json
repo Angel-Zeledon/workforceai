@@ -7,7 +7,9 @@
   "related": [
     "api-reference",
     "security-model",
-    "configuration"
+    "configuration",
+    "integrations",
+    "governance-and-approvals"
   ],
   "es": {
     "title": "Autenticación y multitenencia",
@@ -236,6 +238,56 @@
           "lang": "sql",
           "text": "-- One transaction per request, scoped to the caller's organization\nSELECT set_config('app.org_id', '<org id>', true);   -- == SET LOCAL\n\nCREATE OR REPLACE FUNCTION app_current_org() RETURNS TEXT\nLANGUAGE sql STABLE PARALLEL SAFE AS\n$$ SELECT NULLIF(current_setting('app.org_id', true), '') $$;\n\nCREATE POLICY tenant_isolation ON agents\n  USING      (org_id = app_current_org())\n  WITH CHECK (org_id = app_current_org());"
         }
+      },
+      {
+        "h": "Inicio de sesión único (OIDC) y dominios",
+        "paras": [
+          "Cada organización puede configurar su proveedor OIDC (Okta, Microsoft Entra ID, Google u otro) en Ajustes › «Inicio de sesión único e identidad». Se usa PKCE, el emisor se valida antes de guardar (`POST /sso/test`) y el secreto del cliente se guarda cifrado y no se vuelve a mostrar. Los dominios de correo se verifican antes de poder crear cuentas por primera vez al iniciar sesión (aprovisionamiento al vuelo), y una política puede exigir SSO o MFA. Entra ID no envía la marca de correo verificado: hay una opción explícita para aceptarlo, y un token que diga «no verificado» se rechaza siempre. No hay SAML."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`POST /sso/discover`, `POST /sso/start`, `GET /sso/callback`",
+              "Flujo de inicio de sesión (con límite de tasa)."
+            ],
+            [
+              "`GET`/`PUT`/`DELETE /sso`, `POST /sso/test`",
+              "Configuración del proveedor y prueba de conexión."
+            ],
+            [
+              "`GET`/`POST /domains`, `POST /domains/{domain}/verify`",
+              "Dominios de la organización y su verificación."
+            ],
+            [
+              "`GET`/`PUT /auto-join`, `GET`/`PUT /policy`",
+              "Alta automática y política de acceso (exigir SSO o MFA)."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "SCIM 2.0: usuarios, grupos y directorio",
+        "paras": [
+          "El punto de entrada SCIM está en `/scim/v2` con un token propio de la organización (`POST`/`DELETE /scim/token` lo crea o revoca). Soporta `Users` (con alta, cambio y baja) y `Groups`, y los grupos son los tres grupos de roles de la plataforma: pertenecer a uno asigna ese rol, sin crear administradores por error.",
+          "El directorio de la empresa (`GET /directory`, `PUT /directory/settings`, `PUT /directory/mappings`) toma el departamento y el responsable de cada persona del proveedor de identidad, ya sea por la extensión empresarial de SCIM o por las afirmaciones del inicio de sesión OIDC. Un administrador asocia los nombres de departamento del proveedor con los departamentos del árbol, y las altas, los cambios de puesto y las bajas modifican lo que cada persona alcanza, todo auditado."
+        ]
+      },
+      {
+        "h": "Revisiones de acceso y externos",
+        "paras": [
+          "Una campaña de revisión toma una instantánea de quién alcanza qué en una rama del árbol (personas y roles, agentes compartidos con ellas y conectores que tienen los agentes) y pide al líder de cada departamento certificar o revocar cada línea antes de una fecha. Lo que nadie certifica a tiempo se revoca o sube un nivel, según se configuró, y cumplimiento sigue el avance y exporta la evidencia (`/access-reviews`).",
+          "Los contratistas y externos tienen fecha de fin: pierden el acceso ese día, la invitación indica el tipo de persona y el patrocinador recibe un aviso (correo y notificación) antes de que termine; si el patrocinador sale de la empresa, el patrocinio pasa al líder del departamento."
+        ]
+      },
+      {
+        "h": "Permisos por persona sobre los documentos",
+        "paras": [
+          "Cuando un agente trabaja para una persona, solo lee de SharePoint, OneDrive y Google Drive lo que esa persona puede leer en el origen: se consultan sus grupos en cada búsqueda y se vuelve a comprobar el permiso antes de mostrar un resultado. Los trabajos programados sin persona solo ven lo compartido con el grupo del departamento o con toda la organización. Ver «Integraciones y canales»."
+        ]
       },
       {
         "h": "Referencia de endpoints",
@@ -513,6 +565,56 @@
           "lang": "sql",
           "text": "-- One transaction per request, scoped to the caller's organization\nSELECT set_config('app.org_id', '<org id>', true);   -- == SET LOCAL\n\nCREATE OR REPLACE FUNCTION app_current_org() RETURNS TEXT\nLANGUAGE sql STABLE PARALLEL SAFE AS\n$$ SELECT NULLIF(current_setting('app.org_id', true), '') $$;\n\nCREATE POLICY tenant_isolation ON agents\n  USING      (org_id = app_current_org())\n  WITH CHECK (org_id = app_current_org());"
         }
+      },
+      {
+        "h": "Single sign-on (OIDC) and domains",
+        "paras": [
+          "Each organization can configure its OIDC provider (Okta, Microsoft Entra ID, Google or another) in Settings › \"Single sign-on and identity\". PKCE is used, the issuer is validated before saving (`POST /sso/test`) and the client secret is stored encrypted and never shown again. E-mail domains are verified before accounts can be created on first sign-in (just-in-time provisioning), and a policy can require SSO or MFA. Entra ID does not send the verified-e-mail flag: there is an explicit option to accept that, and a token that says \"not verified\" is always rejected. There is no SAML."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`POST /sso/discover`, `POST /sso/start`, `GET /sso/callback`",
+              "Sign-in flow (rate limited)."
+            ],
+            [
+              "`GET`/`PUT`/`DELETE /sso`, `POST /sso/test`",
+              "Provider configuration and connection test."
+            ],
+            [
+              "`GET`/`POST /domains`, `POST /domains/{domain}/verify`",
+              "The organization's domains and their verification."
+            ],
+            [
+              "`GET`/`PUT /auto-join`, `GET`/`PUT /policy`",
+              "Automatic join and access policy (require SSO or MFA)."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "SCIM 2.0: users, groups and directory",
+        "paras": [
+          "The SCIM endpoint is at `/scim/v2` with the organization's own token (`POST`/`DELETE /scim/token` creates or revokes it). It supports `Users` (create, change and deactivate) and `Groups`, and the groups are the platform's three role groups: belonging to one assigns that role, without creating administrators by mistake.",
+          "The company directory (`GET /directory`, `PUT /directory/settings`, `PUT /directory/mappings`) takes each person's department and manager from the identity provider, either through the SCIM enterprise extension or through the OIDC sign-in claims. An administrator maps the provider's department names to the departments of the tree, and joiners, movers and leavers change what each person can reach, all audited."
+        ]
+      },
+      {
+        "h": "Access reviews and externals",
+        "paras": [
+          "A review campaign takes a snapshot of who reaches what in a branch of the tree (people and roles, agents shared with them and connectors the agents hold) and asks each department's leader to certify or revoke every line before a deadline. What nobody certifies in time is revoked or goes up a level, as configured, and compliance follows progress and exports the evidence (`/access-reviews`).",
+          "Contractors and externals have an end date: they lose access that day, the invitation states the kind of person and the sponsor is warned (e-mail and notification) before it ends; if the sponsor leaves the company, sponsorship passes to the department leader."
+        ]
+      },
+      {
+        "h": "Per-person permissions on documents",
+        "paras": [
+          "When an agent works for a person, it only reads from SharePoint, OneDrive and Google Drive what that person can read at the source: their groups are fetched on each search and the permission is checked again before a result is shown. Scheduled jobs with no person only see what is shared with the department's group or with the whole organization. See \"Integrations and channels\"."
+        ]
       },
       {
         "h": "Endpoint reference",

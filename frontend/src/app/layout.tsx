@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { PwaRegister } from "@/components/PwaRegister";
+import { LangSync } from "@/components/LangSync";
 
 // Tipografías empaquetadas localmente (sin depender de red en build/Docker).
 const inter = localFont({
@@ -36,7 +37,7 @@ export const viewport: Viewport = { themeColor: "#0B1F3A", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={`${inter.variable} ${mono.variable}`}>
-      <body className="font-sans">{children}<PwaRegister /></body>
+      <body className="font-sans">{children}<PwaRegister /><LangSync /></body>
     </html>
   );
 }

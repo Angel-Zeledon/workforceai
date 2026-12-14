@@ -410,6 +410,7 @@ func run(log *slog.Logger) error {
 		AuthEnabled: cfg.AuthEnabled, AllowedOrigins: cfg.AllowedOrigins,
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
+	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
 	deps.Goals = goalsSvc
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
@@ -464,6 +465,7 @@ func run(log *slog.Logger) error {
 	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
 		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
 	}
+	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
@@ -473,7 +475,7 @@ func run(log *slog.Logger) error {
 	wireHRLegal(ctx, log, pg, store, rec, &deps, orch, officesSvc, intakeSvc, rehearsalSvc, houseRulesSvc, pushSvc, cw.vault, ws.drive) // RR. HH. and Legal work (internal/hrlegal, migration 1490)
 	wireRisk(&deps, pg, rec, cw, officesSvc)                                                 // write allowances of compliance, the switch of a department (migrations 1340, 1341)
 	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                              // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)
-	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
+	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps, cfg.UIBaseURL) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")

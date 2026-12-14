@@ -40,7 +40,6 @@ var GlobalTables = map[string]string{
 	"holding_templates":  "templates the group's direction shares; received copies live in the company",
 	"holding_policy":     "minimum protection of the group; the company's own settings stay in the company",
 	"scheduler_leases":   "which server instance scans the schedules (platform coordination, no company data)",
-	"durable_jobs":       "which server instance runs each request (lease queue; ids only, no company data)",
 }
 
 // NoRLSTables are the tables with an org_id column that deliberately have NO row-level security. TestPGRLSEveryOrgTableIsForced
@@ -50,6 +49,7 @@ var GlobalTables = map[string]string{
 // companies of a group; what they hold is a hash, an id or a role, never the company's work.
 // (member_profiles and org_setup used to be here: migration 1331 put them under RLS.)
 var NoRLSTables = map[string]string{
+	"durable_jobs":      "the shared job queue: any instance claims an expired lease across every organization (FOR UPDATE SKIP LOCKED) before it knows which one; holds a request id, an owner instance and lease times only",
 	"memberships":       "the log-in, the session refresh and the organization switch look a person up by user_id across every organization they belong to, before any organization is chosen; holds ids and a role only",
 	"refresh_tokens":    "a refresh token is found by its hash before the organization of the session is known (it is what tells it); holds hashes and ids only",
 	"scim_tokens":       "the SCIM bearer token is found by its hash to learn which organization it provisions; holds a hash and a date only",
@@ -61,6 +61,7 @@ var NoRLSTables = map[string]string{
 // ExcludedFromExport are tenant tables that are purged but never exported
 // because every useful column is a secret or a one-time handshake value.
 var ExcludedFromExport = map[string]string{
+	"durable_jobs": "leases of the shared job queue (which server instance runs a request): operational, no business data; purged with the organization",
 	"oauth_states": "in-flight OAuth handshakes: hashed state and sealed PKCE verifier only",
 	// Cases (investigation, litigation), their notes and access log, and the payroll reviews are readable only by the people
 	// named in them, through internal/hrlegal: an organization export that an administrator downloads must not carry them.

@@ -40,6 +40,100 @@ func (s *server) mountExtDocs(r chi.Router) {
 	r.With(manage).Get("/extdocs/{provider}/offices/{office}/groups", s.extGroups)
 	r.With(manage).Put("/extdocs/{provider}/offices/{office}/groups", s.extSetGroups)
 	r.With(s.can(auth.PermFilesRead)).Get("/extdocs/documents", s.extDocuments)
+	// each person's own account at the source (no permission beyond being signed in: it is only their own)
+	r.Get("/extdocs/me", s.extMe)
+	r.Post("/extdocs/me/{provider}/start", s.extMeStart)
+	r.Delete("/extdocs/me/{provider}", s.extMeOff)
+	r.Post("/extdocs/me/m365/obo", s.extMeOBO)
+}
+
+// mountExtDocsPublic is the return address of the source's consent screen. The browser arrives without our token, so
+// the single-use state it carries is what says who is connecting; the account must then match that person's address.
+func (s *server) mountExtDocsPublic(r chi.Router) {
+	if s.ExtDocs == nil {
+		return
+	}
+	r.Get("/extdocs/oauth/callback", s.extCallback)
+}
+
+func (s *server) extCallback(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	to := strings.TrimRight(s.ExtDocs.AppURL(), "/") + "/archivos"
+	if q.Get("error") != "" {
+		http.Redirect(w, r, to+"?cuenta=cancelada", http.StatusFound)
+		return
+	}
+	_, _, _, err := s.ExtDocs.ConnectFinish(r.Context(), q.Get("state"), q.Get("code"))
+	switch {
+	case err == nil:
+		http.Redirect(w, r, to+"?cuenta=conectada", http.StatusFound)
+	case errors.Is(err, extdocs.ErrAccount):
+		http.Redirect(w, r, to+"?cuenta=otra", http.StatusFound)
+	default:
+		http.Redirect(w, r, to+"?cuenta=error", http.StatusFound)
+	}
+}
+
+func (s *server) extMe(w http.ResponseWriter, r *http.Request) {
+	st, err := s.ExtDocs.MyStatus(r.Context(), s.org(r), s.me(r))
+	if err != nil {
+		s.extFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sources": list(st)})
+}
+
+func (s *server) extMeStart(w http.ResponseWriter, r *http.Request) {
+	p, ok := extProvider(r)
+	if !ok || s.me(r) == "" {
+		codeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	u, err := s.ExtDocs.ConnectStart(r.Context(), s.org(r), s.me(r), p)
+	switch {
+	case errors.Is(err, extdocs.ErrAccount):
+		codeErr(w, http.StatusConflict, "extdocs_account", "your address in the company is needed to connect your account")
+	case errors.Is(err, extdocs.ErrMode):
+		codeErr(w, http.StatusConflict, "extdocs_personal_off", "this source does not use personal accounts")
+	case err != nil:
+		s.extFail(w, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"url": u})
+	}
+}
+
+func (s *server) extMeOff(w http.ResponseWriter, r *http.Request) {
+	p, ok := extProvider(r)
+	if !ok || s.me(r) == "" {
+		codeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err := s.ExtDocs.ConnectOff(r.Context(), s.org(r), s.me(r), p); err != nil && !errors.Is(err, extdocs.ErrNotFound) {
+		s.extFail(w, err)
+		return
+	}
+	s.extMe(w, r)
+}
+
+// extMeOBO trades the person's Entra access token for a Graph token (On-Behalf-Of).
+func (s *server) extMeOBO(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Assertion string `json:"assertion"`
+	}
+	if err := s.decode(w, r, &b); err != nil {
+		s.fail(w, err)
+		return
+	}
+	switch err := s.ExtDocs.ConnectOBO(r.Context(), s.org(r), s.me(r), b.Assertion); {
+	case errors.Is(err, extdocs.ErrAccount):
+		codeErr(w, http.StatusConflict, "extdocs_account", "that account is not yours in this company")
+	case errors.Is(err, extdocs.ErrMode):
+		codeErr(w, http.StatusConflict, "extdocs_personal_off", "this source does not use personal accounts")
+	case err != nil:
+		s.extFail(w, err)
+	default:
+		s.extMe(w, r)
+	}
 }
 
 func (s *server) extFail(w http.ResponseWriter, err error) {
@@ -81,6 +175,9 @@ type extConnectBody struct {
 	Domain             string   `json:"domain"`
 	LabelIDs           []string `json:"label_ids"`
 	ServiceAccountJSON string   `json:"service_account_json"`
+	AuthMode           string   `json:"auth_mode"`
+	OAuthClientID      string   `json:"oauth_client_id"`
+	OAuthClientSecret  string   `json:"oauth_client_secret"`
 }
 
 func (s *server) extConnect(w http.ResponseWriter, r *http.Request) {
@@ -94,10 +191,10 @@ func (s *server) extConnect(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	cfg := extdocs.Config{TenantID: b.TenantID, ClientID: b.ClientID, SiteIDs: b.SiteIDs, DriveIDs: b.DriveIDs, SyncUser: b.SyncUser, Domain: b.Domain, LabelIDs: b.LabelIDs}
-	sec := extdocs.Secret{ClientSecret: strings.TrimSpace(b.ClientSecret), ServiceAccountJSON: strings.TrimSpace(b.ServiceAccountJSON)}
+	cfg := extdocs.Config{TenantID: b.TenantID, ClientID: b.ClientID, SiteIDs: b.SiteIDs, DriveIDs: b.DriveIDs, SyncUser: b.SyncUser, Domain: b.Domain, LabelIDs: b.LabelIDs, AuthMode: b.AuthMode, OAuthClientID: b.OAuthClientID}
+	sec := extdocs.Secret{ClientSecret: strings.TrimSpace(b.ClientSecret), ServiceAccountJSON: strings.TrimSpace(b.ServiceAccountJSON), OAuthClientSecret: strings.TrimSpace(b.OAuthClientSecret)}
 	if p == extdocs.M365 {
-		sec.ServiceAccountJSON = ""
+		sec.ServiceAccountJSON, sec.OAuthClientSecret, cfg.OAuthClientID = "", "", ""
 	} else {
 		sec.ClientSecret = ""
 	}

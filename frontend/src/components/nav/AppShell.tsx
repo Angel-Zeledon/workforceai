@@ -146,6 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
+        <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[90] focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent focus:shadow-float">{t("a11y.skip")}</a>
         <header className="relative z-[55] flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button type="button" data-testid="nav-open" aria-label={t("nav.open")} title={t("nav.open")} onClick={() => setDrawer(true)} className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink2 transition hover:bg-panel2 md:hidden"><Icon name="menu" size={20} /></button>
@@ -199,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ControlsBanner />
         <ProviderAlert />
         <CostOverlays />
-        <main className="relative min-h-0 flex-1">
+        <main id="main-content" tabIndex={-1} className="relative min-h-0 flex-1">
           <RouteCurtain section={section} />
           <div key={section === "dashboard" ? "office" : section} className="ac-page absolute inset-0">{children}</div>
           {/* Files in the conversation: viewer next to the chat (left of the agent panel when it is open) */}
