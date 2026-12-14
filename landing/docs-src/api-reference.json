@@ -7,7 +7,10 @@
   "related": [
     "architecture",
     "auth-and-tenancy",
-    "configuration"
+    "configuration",
+    "integrations",
+    "traceability-and-audit",
+    "data-controls"
   ],
   "es": {
     "title": "Referencia de la API",
@@ -503,6 +506,87 @@
           "lang": "bash",
           "title": "Crear una fuente de API de solo lectura",
           "text": "curl -X POST http://localhost:8080/api/v1/connections \\n  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \\n  -d '{\"provider\":\"custom_api\",\"kind\":\"api_key\",\"label\":\"ERP\",\"secret\":\"<api-key>\",\n       \"source\":{\"base_url\":\"https://erp.example.com/api\",\n                 \"auth\":{\"style\":\"header\",\"name\":\"X-API-Key\"},\n                 \"description\":\"Inventory, orders and customers\",\n                 \"endpoints\":[{\"name\":\"stock\",\"path\":\"/products/{sku}/stock\",\"params\":[\"warehouse\"]}]}}'\n\n# What an agent asks for (the backend runs it; the agent never sees the key):\n# {\"tool\":\"api\",\"action\":\"get\",\"args\":{\"connection_alias\":\"erp\",\"endpoint\":\"stock\",\"params\":{\"sku\":\"A-1\"}}}"
+        }
+      },
+      {
+        "h": "Trazas, auditoría y registro de ejecuciones",
+        "paras": [
+          "Rutas bajo `/api/v1` para consultar lo que hicieron los agentes. Las de auditoría exigen el permiso de lectura de auditoría; las trazas devuelven solo lo que quien llama puede ver."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /requests/{id}/trace`, `GET /requests/{id}/trace/export`",
+              "Traza de un pedido y su descarga."
+            ],
+            [
+              "`GET /session-traces`",
+              "Conversaciones visibles según el alcance de quien consulta."
+            ],
+            [
+              "`GET /audit`",
+              "Consulta del registro con `actor`, `type` (o `action`), `entity`, `request_id`, `from`, `to`, `limit`, `order` y `cursor`."
+            ],
+            [
+              "`GET /audit/export`, `GET /audit/verify`",
+              "Exportación y verificación de la cadena de hashes (`anchor_seq` y `anchor_hash` opcionales)."
+            ],
+            [
+              "`POST /policy/explain`, `GET`/`PUT /policy/rules`",
+              "Reglas de aprobación y explicación de por qué una regla aplica."
+            ]
+          ]
+        },
+        "tip": "El detalle de qué contiene cada registro está en «Trazabilidad y auditoría»."
+      },
+      {
+        "h": "Canales de entrada, SIEM, protección de datos y personas",
+        "paras": [
+          "Rutas de administración con las funciones de la dirección (TI para canales, SIEM, SCIM y llaves; cumplimiento para los datos de personas). La referencia completa de cada grupo está en «Integraciones y canales» y «Protección de datos»."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET`/`POST /channels`, `DELETE /channels/{id}`",
+              "Canales de entrada: API, correo por departamento y widget."
+            ],
+            [
+              "`POST /channel/ask`, `GET /channel/turns/{turn}`",
+              "Llamada y lectura de respuesta de un canal API (`Authorization: Bearer epk_...`)."
+            ],
+            [
+              "`GET /settings/siem`, `POST /settings/siem/sinks`",
+              "Destinos del registro de auditoría hacia el SIEM."
+            ],
+            [
+              "`GET`/`PUT /settings/data-guard`, `GET /settings/byok`",
+              "Retención cero, región y llave propia."
+            ],
+            [
+              "`GET`/`POST /dlp/rules`",
+              "Reglas DLP."
+            ],
+            [
+              "`GET /me/data-export`, `/compliance/people/{id}/export`, `/compliance/people/{id}/erasure`",
+              "Acceso y borrado de los datos de una persona."
+            ],
+            [
+              "`GET`/`POST /access-reviews`, `GET /directory`",
+              "Revisiones de acceso y directorio de la empresa."
+            ],
+            [
+              "`GET`/`POST /governance/tokens`, `GET`/`POST /governance/webhooks`",
+              "Tokens de la API pública y webhooks."
+            ]
+          ]
         }
       },
       {
@@ -1014,6 +1098,87 @@
           "lang": "bash",
           "title": "Create a read-only API source",
           "text": "curl -X POST http://localhost:8080/api/v1/connections \\n  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \\n  -d '{\"provider\":\"custom_api\",\"kind\":\"api_key\",\"label\":\"ERP\",\"secret\":\"<api-key>\",\n       \"source\":{\"base_url\":\"https://erp.example.com/api\",\n                 \"auth\":{\"style\":\"header\",\"name\":\"X-API-Key\"},\n                 \"description\":\"Inventory, orders and customers\",\n                 \"endpoints\":[{\"name\":\"stock\",\"path\":\"/products/{sku}/stock\",\"params\":[\"warehouse\"]}]}}'\n\n# What an agent asks for (the backend runs it; the agent never sees the key):\n# {\"tool\":\"api\",\"action\":\"get\",\"args\":{\"connection_alias\":\"erp\",\"endpoint\":\"stock\",\"params\":{\"sku\":\"A-1\"}}}"
+        }
+      },
+      {
+        "h": "Traces, audit and execution records",
+        "paras": [
+          "Routes under `/api/v1` to consult what the agents did. The audit ones require the audit read permission; traces only return what the caller can see."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /requests/{id}/trace`, `GET /requests/{id}/trace/export`",
+              "Trace of a request and its download."
+            ],
+            [
+              "`GET /session-traces`",
+              "Conversations visible according to the caller's scope."
+            ],
+            [
+              "`GET /audit`",
+              "Log query with `actor`, `type` (or `action`), `entity`, `request_id`, `from`, `to`, `limit`, `order` and `cursor`."
+            ],
+            [
+              "`GET /audit/export`, `GET /audit/verify`",
+              "Export and verification of the hash chain (optional `anchor_seq` and `anchor_hash`)."
+            ],
+            [
+              "`POST /policy/explain`, `GET`/`PUT /policy/rules`",
+              "Approval rules and an explanation of why a rule applies."
+            ]
+          ]
+        },
+        "tip": "The detail of what each record contains is in \"Traceability and audit\"."
+      },
+      {
+        "h": "Entry channels, SIEM, data protection and people",
+        "paras": [
+          "Administration routes with management's functions (IT for channels, SIEM, SCIM and keys; compliance for people's data). The full reference of each group is in \"Integrations and channels\" and \"Data protection\"."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET`/`POST /channels`, `DELETE /channels/{id}`",
+              "Entry channels: API, per-department e-mail and widget."
+            ],
+            [
+              "`POST /channel/ask`, `GET /channel/turns/{turn}`",
+              "Call and read the answer of an API channel (`Authorization: Bearer epk_...`)."
+            ],
+            [
+              "`GET /settings/siem`, `POST /settings/siem/sinks`",
+              "Destinations of the audit log toward the SIEM."
+            ],
+            [
+              "`GET`/`PUT /settings/data-guard`, `GET /settings/byok`",
+              "Zero retention, region and own key."
+            ],
+            [
+              "`GET`/`POST /dlp/rules`",
+              "DLP rules."
+            ],
+            [
+              "`GET /me/data-export`, `/compliance/people/{id}/export`, `/compliance/people/{id}/erasure`",
+              "Access and erasure of a person's data."
+            ],
+            [
+              "`GET`/`POST /access-reviews`, `GET /directory`",
+              "Access reviews and the company directory."
+            ],
+            [
+              "`GET`/`POST /governance/tokens`, `GET`/`POST /governance/webhooks`",
+              "Public API tokens and webhooks."
+            ]
+          ]
         }
       },
       {
