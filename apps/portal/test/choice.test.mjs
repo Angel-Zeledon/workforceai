@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AUTO_KEY, LAST_KEY, decide, isApp, readChoice, saveAuto, saveLast, wantsChooser } from '../lib/choice.mjs';
+import { AUTO_KEY, LAST_KEY, decide, entryApp, isApp, readChoice, saveAuto, saveLast, wantsChooser } from '../lib/choice.mjs';
 
 const memory = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -45,4 +45,10 @@ test('blocked storage never throws', () => {
   const boom = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
   assert.deepEqual(readChoice(boom), { last: null, auto: false });
   assert.doesNotThrow(() => { saveLast(boom, 'labs'); saveAuto(boom, true); saveAuto(boom, false); });
+});
+
+test('with no saved choice the highlighted entry is Office', () => {
+  assert.equal(entryApp(null), 'office');
+  assert.equal(entryApp('bogus'), 'office');
+  assert.equal(entryApp('labs'), 'labs');
 });

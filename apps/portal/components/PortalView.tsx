@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, FileText, Info, Languages } from 'lucide-react';
 
 import { Wordmark } from '@/components/Wordmark';
-import { decide, readChoice, saveAuto, saveLast } from '@/lib/choice.mjs';
+import { decide, entryApp, readChoice, saveAuto, saveLast } from '@/lib/choice.mjs';
 import { fill, localePrefix, t, type Locale } from '@/lib/i18n';
 import { LABS_URL, LEARN_URL, OFFICE_URL, SALES_URL, SITE_URL } from '@/lib/urls';
 
@@ -50,6 +50,7 @@ export default function PortalView({ locale }: { locale: Locale }) {
     setAuto(v);
     saveAuto(window.localStorage, v);
   };
+  const entry: AppId = entryApp(last); // no saved choice: Office is the default
   const other = locale === 'es' ? '/' : '/es/';
   const name = (a: AppId) => s.apps[a].name;
 
@@ -81,31 +82,50 @@ export default function PortalView({ locale }: { locale: Locale }) {
           </div>
         )}
 
-        {last && !redirecting && (
+        {!redirecting && (
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3">
             <a
-              href={ORIGIN[last]}
-              onClick={() => choose(last)}
+              href={ORIGIN[entry]}
+              onClick={() => choose(entry)}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700"
             >
-              {fill(s.enterLast, { app: name(last) })} <ArrowRight size={16} aria-hidden />
+              {fill(s.enterLast, { app: name(entry) })} <ArrowRight size={16} aria-hidden />
             </a>
-            <span className="text-sm text-ink-600">{s.lastHint}</span>
+            {last && <span className="text-sm text-ink-600">{s.lastHint}</span>}
           </div>
         )}
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4">
           {(['office', 'labs'] as const).map((app) => {
             const l = links(app, locale);
+            const main = app === 'office';
             return (
-              <section key={app} className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
-                <p className="text-xs font-medium uppercase tracking-wide text-accent-700">{s.apps[app].tagline}</p>
-                <h2 className="mt-1 text-xl font-semibold text-ink-900">{name(app)}</h2>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-600">{s.apps[app].body}</p>
+              <section
+                key={app}
+                className={
+                  main
+                    ? 'flex flex-col rounded-2xl border-2 border-accent-600 bg-surface p-6 shadow-md sm:p-8'
+                    : 'flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6'
+                }
+              >
+                <p className="text-xs font-medium uppercase tracking-wide text-accent-700">
+                  {main ? s.mainApp : s.extension} · {s.apps[app].tagline}
+                </p>
+                <h2 className={main ? 'mt-1 text-2xl font-semibold text-ink-900 sm:text-3xl' : 'mt-1 text-lg font-semibold text-ink-900'}>
+                  {name(app)}
+                </h2>
+                <p className={main ? 'mt-3 text-base leading-relaxed text-ink-700' : 'mt-2 text-sm leading-relaxed text-ink-600'}>
+                  {s.apps[app].body}
+                </p>
+                {s.apps[app].pitch && <p className="mt-2 text-sm font-medium text-ink-800">{s.apps[app].pitch}</p>}
                 <a
                   href={l.open}
                   onClick={() => choose(app)}
-                  className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700"
+                  className={
+                    main
+                      ? 'mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent-600 px-5 text-base font-medium text-white hover:bg-accent-700'
+                      : 'mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-accent-600 px-4 text-sm font-medium text-accent-700 hover:bg-accent-50'
+                  }
                 >
                   {fill(s.open, { app: s.apps[app].short })} <ArrowRight size={16} aria-hidden />
                 </a>
@@ -126,7 +146,6 @@ export default function PortalView({ locale }: { locale: Locale }) {
           <input
             type="checkbox"
             checked={auto}
-            disabled={!last}
             onChange={(e) => toggleAuto(e.target.checked)}
             className="mt-0.5 h-4 w-4 accent-[#2563eb]"
           />

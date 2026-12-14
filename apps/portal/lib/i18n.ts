@@ -12,7 +12,7 @@ const en = {
   description:
     'mymlflow has two independent apps: Office, AI agents for every department, and Labs, the platform to train, deploy and monitor machine learning models.',
   heading: 'Where do you want to go?',
-  intro: 'mymlflow has two apps. Pick the one you work in.',
+  intro: 'Office is the complete product. Labs extends it for teams that need advanced machine learning.',
   notice: 'Office and Labs are separate apps with their own accounts and installations. The same sign-in does not work in both.',
   enterLast: 'Enter {app}',
   lastHint: 'You used it last time.',
@@ -27,6 +27,8 @@ const en = {
   website: 'mymlflow.com',
   sales: 'Contact sales',
   footer: 'Both apps are sold with an on-premise license.',
+  mainApp: 'Main product',
+  extension: 'Extension',
   language: 'Español',
   apps: {
     office: {
@@ -34,12 +36,14 @@ const en = {
       short: 'Office',
       tagline: 'AI agents for every department',
       body: 'AI agents for each department of your company, with approvals, budgets and full traceability.',
+      pitch: '',
     },
     labs: {
       name: 'mymlflow Labs',
       short: 'Labs',
       tagline: 'Machine learning and data',
       body: 'Train, deploy and monitor machine learning models and data.',
+      pitch: 'Does your data team need advanced ML? Labs has everything it needs.',
     },
   },
 };
@@ -52,7 +56,7 @@ const es: Dict = {
   description:
     'mymlflow tiene dos apps independientes: Oficinas, agentes de IA para cada departamento, y Laboratorio, la plataforma para entrenar, desplegar y vigilar modelos de aprendizaje automático.',
   heading: '¿A dónde quieres ir?',
-  intro: 'mymlflow tiene dos apps. Elige la que usas en tu trabajo.',
+  intro: 'Oficinas es el producto completo. Laboratorio lo amplía para los equipos que necesitan aprendizaje automático avanzado.',
   notice: 'Oficinas y Laboratorio son apps separadas, con cuentas e instalaciones propias. El mismo acceso no sirve en las dos.',
   enterLast: 'Entrar a {app}',
   lastHint: 'Fue la última que usaste.',
@@ -67,6 +71,8 @@ const es: Dict = {
   website: 'mymlflow.com',
   sales: 'Contactar con ventas',
   footer: 'Las dos apps se venden con licencia on-premise.',
+  mainApp: 'Producto principal',
+  extension: 'Ampliación',
   language: 'English',
   apps: {
     office: {
@@ -74,12 +80,14 @@ const es: Dict = {
       short: 'Oficinas',
       tagline: 'Agentes de IA para cada departamento',
       body: 'Agentes de IA para cada departamento de tu empresa, con aprobaciones, presupuestos y trazabilidad completa.',
+      pitch: '',
     },
     labs: {
       name: 'mymlflow Laboratorio',
       short: 'Laboratorio',
       tagline: 'Aprendizaje automático y datos',
       body: 'Entrena, despliega y vigila modelos de aprendizaje automático y datos.',
+      pitch: '¿Tu equipo de datos necesita ML avanzado? Laboratorio tiene todo lo que necesita.',
     },
   },
 };

@@ -61,3 +61,8 @@ export function decide({ search, last, auto }) {
   if (auto && valid && !wantsChooser(search)) return { action: 'redirect', app: valid };
   return { action: 'show', last: valid };
 }
+
+/** The app the highlighted "Enter" button points to: the last one used, else Office (the main product). */
+export function entryApp(last) {
+  return isApp(last) ? last : 'office';
+}
