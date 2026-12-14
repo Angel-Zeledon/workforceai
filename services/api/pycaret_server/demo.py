@@ -152,6 +152,7 @@ _RECORDS = "Changing record keeping and exporting prediction records are not ava
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _BACKTEST = "Checking a model on new data is not available in the demo."
 _METRICS = "Demo accounts cannot define or approve metrics."
+_QUERIES = "Demo accounts can run queries but not save them."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 _SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 _HPO = "Optimization studies run many trainings and are not available in the demo."
@@ -276,6 +277,9 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/data-prep"): _PREPARE,
     ("PUT", "/data-sources/{data_source_id}/recipe"): _PREPARE,
     ("POST", "/data-sources/{data_source_id}/recompute"): _PREPARE,
+    ("POST", "/workspaces/{workspace_id}/queries/saved"): _QUERIES,
+    ("PATCH", "/workspaces/{workspace_id}/queries/saved/{query_id}"): _QUERIES,
+    ("DELETE", "/workspaces/{workspace_id}/queries/saved/{query_id}"): _QUERIES,
     ("POST", "/workspaces/{workspace_id}/metric-definitions"): _METRICS,
     ("PATCH", "/metric-definitions/{metric_id}"): _METRICS,
     ("POST", "/metric-definitions/{metric_id}/approve"): _METRICS,

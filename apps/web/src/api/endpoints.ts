@@ -22,6 +22,18 @@ import type {
   ProjectComputeQuotaWrite,
 } from './types';
 import type {
+  QueryColumn,
+  QueryParamDef,
+  QueryResult,
+  QueryRunBody,
+  QuerySchema,
+  QuerySource,
+  QuerySpec,
+  SavedQuery,
+  SavedQueryCreate,
+  SavedQueryVersion,
+} from './queryTypes';
+import type {
   ExtractJob,
   ExtractOptions,
   ExtractSpecInput,
@@ -3927,4 +3939,59 @@ export const computePoolsApi = {
     api.put<ProjectComputeQuota>(`/projects/${projectId}/compute-quota`, body).then((r) => r.data),
   deleteQuota: (projectId: string) =>
     api.delete<void>(`/projects/${projectId}/compute-quota`).then((r) => r.data),
+};
+
+/** SQL editor: read-only runs on a connection or an uploaded file, visual designs, saved queries. */
+export const queriesApi = {
+  run: (workspace_id: string, body: QueryRunBody) =>
+    api.post<QueryResult>(`/workspaces/${workspace_id}/queries/run`, body, { timeout: 150_000 }).then((r) => r.data),
+  compile: (
+    workspace_id: string,
+    body: QuerySource & { spec: QuerySpec; parameters?: QueryParamDef[] },
+  ) =>
+    api
+      .post<{ sql: string; dialect: string }>(`/workspaces/${workspace_id}/queries/compile`, body)
+      .then((r) => r.data),
+  schema: (workspace_id: string, source: QuerySource) =>
+    api
+      .get<QuerySchema>(`/workspaces/${workspace_id}/queries/schema`, {
+        params: { connection_id: source.connection_id ?? undefined, data_source_id: source.data_source_id ?? undefined },
+      })
+      .then((r) => r.data),
+  columns: (workspace_id: string, connection_id: string, table: string) =>
+    api
+      .get<{ table: string; columns: QueryColumn[] }>(`/workspaces/${workspace_id}/queries/schema/columns`, {
+        params: { connection_id, table },
+      })
+      .then((r) => r.data.columns),
+  saved: {
+    list: (workspace_id: string, params: { q?: string } = {}) =>
+      api
+        .get<{ items: SavedQuery[]; total: number }>(`/workspaces/${workspace_id}/queries/saved`, { params })
+        .then((r) => r.data),
+    get: (workspace_id: string, id: string) =>
+      api.get<SavedQuery>(`/workspaces/${workspace_id}/queries/saved/${id}`).then((r) => r.data),
+    create: (workspace_id: string, body: SavedQueryCreate) =>
+      api.post<SavedQuery>(`/workspaces/${workspace_id}/queries/saved`, body).then((r) => r.data),
+    update: (workspace_id: string, id: string, body: Partial<SavedQueryCreate>) =>
+      api.patch<SavedQuery>(`/workspaces/${workspace_id}/queries/saved/${id}`, body).then((r) => r.data),
+    remove: (workspace_id: string, id: string) =>
+      api.delete<void>(`/workspaces/${workspace_id}/queries/saved/${id}`).then((r) => r.data),
+    versions: (workspace_id: string, id: string) =>
+      api
+        .get<{ items: SavedQueryVersion[]; current: number }>(`/workspaces/${workspace_id}/queries/saved/${id}/versions`)
+        .then((r) => r.data),
+    run: (
+      workspace_id: string,
+      id: string,
+      body: { params?: Record<string, unknown>; limit?: number | null },
+      version?: number,
+    ) =>
+      api
+        .post<QueryResult>(`/workspaces/${workspace_id}/queries/saved/${id}/run`, body, {
+          params: { version },
+          timeout: 150_000,
+        })
+        .then((r) => r.data),
+  },
 };

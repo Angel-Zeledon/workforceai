@@ -150,10 +150,12 @@
     "notebookServers": "Notebook servers",
     "deviceSignIn": "CLI sign-in",
     "roles": "Roles & permissions",
-    "identity": "SSO & provisioning"
+    "identity": "SSO & provisioning",
+    "queries": "SQL editor"
   },
   "serviceStatus": "Service status",
   "subItems": {
-    "featureStore": "Feature store"
+    "featureStore": "Feature store",
+    "queries": "SQL editor"
   }
 }

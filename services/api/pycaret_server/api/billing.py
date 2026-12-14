@@ -98,6 +98,7 @@ class UsageItem(BaseModel):
         "feature_stream_ingests",
         "feature_transforms",
         "quarantined_rows",
+        "saved_queries",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -132,6 +133,8 @@ class PlanLimitsRead(BaseModel):
     max_automl_minutes_per_day: int | None = None
     max_reproductions_per_day: int | None = None
     max_cost_budgets: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -211,6 +214,8 @@ class PlanLimitsRead(BaseModel):
     max_scale_batch_rows: int | None = None
     max_integration_connections: int | None = None
     max_integration_import_bytes: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -386,6 +391,12 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _saved_queries(db: Session, workspace_id: str) -> int:
+    from pycaret_server.queries.limits import saved_query_count
+
+    return saved_query_count(db, workspace_id)
 
 
 def _integration_connections(db: Session, workspace_id: str) -> int:
@@ -721,6 +732,13 @@ def get_billing(
                 label="Pool nodes running",
                 current=_compute_count(db, ws.id, "nodes"),
                 max=cap("max_pool_nodes"),
+                unit="count",
+            ),
+            UsageItem(
+                key="saved_queries",
+                label="Saved queries",
+                current=_saved_queries(db, ws.id),
+                max=cap("max_saved_queries"),
                 unit="count",
             ),
         ]

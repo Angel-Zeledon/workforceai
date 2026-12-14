@@ -826,6 +826,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import ask_data as ask_data_api
 
     app.include_router(ask_data_api.router, prefix="/api/v1")
+    # SQL editor: read-only queries, visual builder, saved queries with parameters.
+    from pycaret_server.api import queries as queries_api
+
+    app.include_router(queries_api.router, prefix="/api/v1")
     # Governed metric definitions used by Ask your data and the key drivers.
     from pycaret_server.api import metrics as metrics_api
 
