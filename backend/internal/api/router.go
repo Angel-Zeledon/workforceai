@@ -2,16 +2,20 @@
 package api
 
 import (
+	"aiworkforce/backend/internal/bizrec"
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/contentops"
 	"aiworkforce/backend/internal/dataguard"
 	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/docassets"
+	"aiworkforce/backend/internal/grcops"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
+	"aiworkforce/backend/internal/qehsops"
 	"aiworkforce/backend/internal/siem"
+	"aiworkforce/backend/internal/treasuryops"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -335,6 +339,10 @@ type Deps struct {
 	// (bizwork.go); Direction the agreements, OKR, portfolio, board packs and budget capture. Optional.
 	Content   *contentops.Service
 	Direction *directionops.Service
+	// Treasury, Compliance and Quality serve the working records of Tesorería, Cumplimiento/Riesgos/Auditoría interna and Calidad y EHS (trades.go). Optional.
+	Treasury   *treasuryops.Service
+	Compliance *grcops.Service
+	QualityOps *qehsops.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
 	Goals *goals.Service
 	// FileComments serves the comments anchored to a passage of a file and the request "change this passage" (F7, drive_comments.go). Optional.
@@ -587,6 +595,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountGoals(r)
 			s.mountContentOps(r)
 			s.mountDirectionOps(r)
+			s.mountTrades(r)
 			s.mountProjectInputs(r)
 			s.mountStanding(r)
 			s.mountInitiative(r)
@@ -710,6 +719,21 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func (s *server) fail(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
+	// a refusal of the working records (treasury, compliance, quality) carries a CODE, never a sentence: the screen renders it
+	if code, ok := bizrec.CodeOf(err); ok {
+		switch {
+		case errors.Is(err, domain.ErrNotFound):
+			status = http.StatusNotFound
+		case errors.Is(err, domain.ErrForbidden):
+			status = http.StatusForbidden
+		case errors.Is(err, domain.ErrConflict):
+			status = http.StatusConflict
+		default:
+			status = http.StatusBadRequest
+		}
+		writeJSON(w, status, map[string]string{"error": code, "code": code})
+		return
+	}
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		status = http.StatusNotFound
