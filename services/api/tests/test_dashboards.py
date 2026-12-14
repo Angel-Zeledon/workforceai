@@ -320,8 +320,8 @@ def test_filter_defaults_and_overrides(client):
     assert _panel(_render(client, h, d["id"]), "net")["value"] == pytest.approx(100.0)  # o7 only
     over = _render(client, h, d["id"], {"date": {"from": "2025-01-01"}, "values": {"region": ["north", "south"]}})
     assert _panel(over, "net")["value"] == pytest.approx(850.0)
-    wide = _render(client, h, d["id"], {"date": {"last_days": 3650}})
-    assert _panel(wide, "net")["value"] == pytest.approx(850.0)
+    wide = _render(client, h, d["id"], {"date": {"last_days": 3650}})  # the region default (north) stays
+    assert _panel(wide, "net")["value"] == pytest.approx(300.0)
     recent = _render(client, h, d["id"], {"date": {"last_days": 1}})  # relative to today: nothing that recent
     assert _panel(recent, "net")["value"] in (None, 0, 0.0)
 
@@ -365,12 +365,18 @@ def test_plan_panels_table_and_skipped_filters(client):
     assert pie["series"] and pie["skipped_filters"] == [] and pie["rows"][0][1] == pytest.approx(200.0)
 
 
+def _archive_net_sales(client, h, metrics) -> None:
+    """Net sales is the base of Average order value: archive the ratio first."""
+    for slug in ("average_order_value", "net_sales"):
+        r = client.delete(f"{API}/metric-definitions/{metrics[slug]['id']}", headers=h)
+        assert r.status_code in (200, 204), r.text
+
+
 def test_a_failing_panel_does_not_fail_the_dashboard(client):
     h, ws, ds = _world(client)
     metrics = _approved_set(client, h, ds)
     d = _create(client, h, ws, spec_of(ds))
-    archive = client.delete(f"{API}/metric-definitions/{metrics['net_sales']['id']}", headers=h)
-    assert archive.status_code in (200, 204), archive.text
+    _archive_net_sales(client, h, metrics)
     body = _render(client, h, d["id"])
     assert _panel(body, "net")["error"]["code"] == "dashboard_metric_unavailable"
     assert _panel(body, "by-region")["error"]["code"] == "dashboard_metric_unavailable"
@@ -613,7 +619,7 @@ def test_failed_panels_are_marked_in_the_snapshot_without_internals(client):
     h, ws, ds = _world(client)
     metrics = _approved_set(client, h, ds)
     d = _create(client, h, ws, spec_of(ds))
-    client.delete(f"{API}/metric-definitions/{metrics['net_sales']['id']}", headers=h)
+    _archive_net_sales(client, h, metrics)
     t = _share(client, h, d["id"])["token"]
     snap = client.get(f"{API}/public/dashboards/{t}").json()["snapshot"]
     assert snap["panels"][0]["failed"] is True and "rows" not in snap["panels"][0] and "error" not in snap["panels"][0]
