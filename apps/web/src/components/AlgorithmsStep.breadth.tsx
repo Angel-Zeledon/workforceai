@@ -13,7 +13,6 @@ import type { ModelSelection, TaskType } from '@/api/types';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
-import { settingsPath } from '@/nav/settingsSections';
 
 /** The tasks the neural networks, custom metrics and own estimators apply to. */
 export function breadthApplies(task: TaskType): boolean {
@@ -119,7 +118,7 @@ function BreadthCard({ task, workspaceId, selection, onChange, disabled }: Algor
           {myMetrics.length === 0 ? (
             <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
               {t('algorithms.breadth.noMetrics')}{' '}
-              <Link className="text-accent-700 hover:underline dark:text-accent-300" to={settingsPath(ws, 'metrics')}>
+              <Link className="text-accent-700 hover:underline dark:text-accent-300" to={`/workspaces/${ws}/model-extensions`}>
                 {t('algorithms.breadth.define')}
               </Link>
             </p>
@@ -146,7 +145,7 @@ function BreadthCard({ task, workspaceId, selection, onChange, disabled }: Algor
           {myEstimators.length === 0 ? (
             <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
               {t('algorithms.breadth.noEstimators')}{' '}
-              <Link className="text-accent-700 hover:underline dark:text-accent-300" to={settingsPath(ws, 'metrics')}>
+              <Link className="text-accent-700 hover:underline dark:text-accent-300" to={`/workspaces/${ws}/model-extensions`}>
                 {t('algorithms.breadth.define')}
               </Link>
             </p>

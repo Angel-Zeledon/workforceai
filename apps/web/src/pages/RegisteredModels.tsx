@@ -62,7 +62,7 @@ function ModelRegistry() {
   const projectId = nav.projectId ?? null;
   const [newOpen, setNewOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');

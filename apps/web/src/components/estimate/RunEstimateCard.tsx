@@ -11,7 +11,6 @@ import { Timer } from 'lucide-react';
 import { costsApi, formatMoney } from '@/api/costs';
 import { runInsightsApi } from '@/api/runInsights';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
-import { settingsPath } from '@/nav/settingsSections';
 import { formatDuration, formatInteger } from '@/i18n/format';
 import { priceFor, serverCost } from './estimate.helpers';
 
@@ -103,7 +102,7 @@ export function RunEstimateCard({ workspaceId, task, rows, cols, kinds = ['compa
             ) : (
               <span className="text-ink-600 dark:text-ink-300">
                 {t('estimate.noPrices')}{' '}
-                <Link className="text-accent-700 hover:underline dark:text-accent-300" to={settingsPath(workspaceId, 'costs')}>
+                <Link className="text-accent-700 hover:underline dark:text-accent-300" to={`/workspaces/${workspaceId}/costs`}>
                   {t('estimate.setPrices')}
                 </Link>
               </span>

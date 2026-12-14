@@ -10,7 +10,6 @@ import { Gauge } from 'lucide-react';
 import { costsApi, formatMoney } from '@/api/costs';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { formatFixed } from '@/i18n/format';
-import { settingsPath } from '@/nav/settingsSections';
 import { jobCeiling, positiveNumber, priceFor } from './estimate.helpers';
 
 export interface TrainingJobEstimateProps {
@@ -67,7 +66,7 @@ export function TrainingJobEstimate({ workspaceId, nodes, gpuCount, cpu, memoryG
             ) : (
               <span>
                 {t('estimate.noPrices')}{' '}
-                <Link className="text-accent-700 hover:underline dark:text-accent-300" to={settingsPath(workspaceId, 'costs')}>
+                <Link className="text-accent-700 hover:underline dark:text-accent-300" to={`/workspaces/${workspaceId}/costs`}>
                   {t('estimate.setPrices')}
                 </Link>
               </span>
