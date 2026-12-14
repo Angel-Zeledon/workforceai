@@ -173,6 +173,7 @@ func (k Kit) WhyFor(skill, loc string) string {
 
 // Text is the words of a catalog entry in one language.
 type Text struct {
+	Name string `json:"name,omitempty"` // optional: the generic cards (company MCP and database) have a name per language
 	What string `json:"what"`
 	Data string `json:"data"`
 }
@@ -202,6 +203,14 @@ type Entry struct {
 	Tools       []Tool          `json:"tools"`
 	// ToolsFromProfile: the tools come from the profile of internal/erpprofiles, classified by the same rule the gateway uses.
 	ToolsFromProfile bool `json:"tools_from_profile,omitempty"`
+}
+
+// NameIn is the name of the card in a language: vendor systems keep their own name; the generic cards have one per language.
+func (e Entry) NameIn(loc string) string {
+	if n := e.I18n[Loc(loc)].Name; n != "" {
+		return n
+	}
+	return e.Name
 }
 
 // Concrete reports whether the entry points at a real system: a vendor profile, a vendor integration or a vendor API

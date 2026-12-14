@@ -86,7 +86,7 @@ type capEntryOut struct {
 
 func capEntry(e capkits.Entry, loc string) capEntryOut {
 	t := e.I18n[loc]
-	out := capEntryOut{ID: e.ID, Kind: e.Kind, Name: e.Name, Vendor: e.Vendor, Transport: e.Transport, Concrete: e.Concrete(),
+	out := capEntryOut{ID: e.ID, Kind: e.Kind, Name: e.NameIn(loc), Vendor: e.Vendor, Transport: e.Transport, Concrete: e.Concrete(),
 		Addable: e.Transport == "mcp", Professions: e.Professions, What: t.What, Data: t.Data, Tools: []capToolOut{}}
 	for _, tl := range e.Tools {
 		out.Tools = append(out.Tools, capToolOut{Name: tl.Name, Risk: tl.Risk, Approval: capkits.Approval(tl.Risk), About: tl.Desc[loc]})
@@ -304,7 +304,7 @@ func (s *server) capAgentGet(w http.ResponseWriter, r *http.Request) {
 		o := capItemOut{Kind: st.Ref.Kind, ID: st.Ref.ID, Enabled: st.Enabled, Forbidden: st.Forbidden, By: st.By, Why: why[st.Ref.Key()]}
 		if st.Ref.Kind == capkits.KindConnection {
 			if e, ok := capkits.Get(st.Ref.ID); ok {
-				o.Name = e.Name
+				o.Name = e.NameIn(r.URL.Query().Get("lang"))
 			}
 		}
 		out = append(out, o)

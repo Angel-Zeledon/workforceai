@@ -140,7 +140,7 @@ function Row({ it, office, agents, busy, open, onOpen, stateLabel, run, locale }
         <div className="mt-2 rounded-md bg-panel2 px-2.5 py-2" data-testid={`cyc-task-${it.event_id}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 text-[12.5px] text-ink2">
-              <span className="font-semibold text-ink">{t("cyc.task")}</span> · {t("cyc.taskWhen", { date: dayFmt(task.date, { weekday: "short", day: "numeric", month: "short" }), hour: hourLabel(task.active?.hour ?? task.hour) })}
+              <span className="font-semibold text-ink">{t("cyc.task")}</span> · {t("cyc.taskWhen", { date: dayFmt(task.date, { weekday: "short", day: "numeric", month: "short", ...(task.date.slice(0, 4) !== it.date.slice(0, 4) ? { year: "numeric" } : {}) }), hour: hourLabel(task.active?.hour ?? task.hour) })}
               {task.audience === "leader" && <span className="text-mute"> · {t("cyc.leaderOnly")}</span>}
             </p>
             <div className="flex flex-wrap items-center gap-1.5">

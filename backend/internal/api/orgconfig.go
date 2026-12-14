@@ -43,7 +43,17 @@ func (s *server) mountOrgConfig(r chi.Router) {
 }
 
 func (s *server) locale(r *http.Request) string {
-	return s.OrgConfig.Locale(r.Context(), r.URL.Query().Get("locale"))
+	if q := r.URL.Query().Get("locale"); q != "" {
+		return s.OrgConfig.Locale(r.Context(), q)
+	}
+	// no language asked and none set in the organization's settings: the one the organization signed up with (a trial
+	// account asked for Portuguese keeps its department texts in Portuguese, not in Spanish)
+	if st, err := s.OrgConfig.Store.GetOrgSettings(r.Context(), s.org(r)); err != nil || st.Locale == "" {
+		if l := s.teamLocale(r.Context(), s.org(r)); l != "" {
+			return l
+		}
+	}
+	return s.OrgConfig.Locale(r.Context(), "")
 }
 
 // workflowView is a workflow template plus the roles of its steps this office has no agent for (E1: a new organization

@@ -30,6 +30,13 @@ test("snippets carry the endpoint and are valid JSON where they claim to be", ()
   for (const v of Object.values(s)) assert.ok(!/aiworkforce/i.test(v), "the server is named mymlflow-office");
 });
 
+test("the placeholders follow the language of the screen", () => {
+  const en = snippets("https://a.com/mcp", "en");
+  for (const v of [en.cursor, en.own]) { assert.match(v, /YOUR_KEY/); assert.match(v, /person@yourcompany\.com/); assert.ok(!/TU_CLAVE|tuempresa/.test(v)); }
+  assert.match(snippets("https://a.com/mcp", "pt-BR").own, /SUA_CHAVE/);
+  assert.match(snippets("https://a.com/mcp", "es").own, /TU_CLAVE/);
+});
+
 test("only https (or this machine) is a usable endpoint", () => {
   assert.equal(endpointLooksUsable("https://app.empresa.com/mcp"), true);
   assert.equal(endpointLooksUsable("http://localhost:8080/mcp"), true);

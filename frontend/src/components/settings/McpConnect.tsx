@@ -49,7 +49,7 @@ export function McpConnect() {
   const officeName = (id: string) => { const o = offices.find((x) => x.id === id); return o ? (o.path || o.name) : id; };
   const tools = data?.tools ?? [];
   const on = countOn(tools);
-  const snip = data ? snippets(data.endpoint) : null;
+  const snip = data ? snippets(data.endpoint, locale) : null;
   const switchTool = (tl: McpTool, enabled: boolean) => guard(async () => { await mcpApi.setCompany(tl.name, enabled); reload(); });
   const offTools = tools.filter((x) => x.offices_off.length > 0);
   const createApp = () => guard(async () => {
