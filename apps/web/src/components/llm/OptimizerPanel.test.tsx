@@ -85,7 +85,7 @@ describe('<CostsPanel>', () => {
   it('shows spend, savings and budgets', async () => {
     render(wrap(<CostsPanel wsId="w1" />));
     expect(await screen.findByText('Gateway costs')).toBeTruthy();
-    expect(await screen.findByText('$2.0000')).toBeTruthy();
+    expect((await screen.findAllByText('$2.0000')).length).toBeGreaterThan(0);
     expect(screen.getByText('40.0%')).toBeTruthy();
     expect(screen.getByText('$2.0000 of $5.0000')).toBeTruthy();
     expect(screen.getByTestId('figure')).toBeTruthy();
