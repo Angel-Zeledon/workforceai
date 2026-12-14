@@ -21,6 +21,8 @@ have `created_by` (FK to users.id).
 from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
 from pycaret_server.db.models import (
     DataChatTurn,
+    ReportRun,
+    ReportSchedule,
     MetricDefinition,
     MetricVersion,
     HpoStudy,
@@ -254,6 +256,8 @@ __all__ = [
     "UserDailyUsage",
     "UserIdentity",
     "DataChatTurn",
+    "ReportRun",
+    "ReportSchedule",
     "MetricDefinition",
     "MetricVersion",
     "WorkspaceSsoConfig",

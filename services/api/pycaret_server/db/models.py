@@ -5135,3 +5135,76 @@ class CostBudgetAlert(UUIDMixin, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
+
+
+class ReportSchedule(UUIDMixin, TimestampMixin, Base):
+    """A scheduled report or threshold alert on a governed metric or a saved query plan.
+
+    ``source`` is ``{"kind": "metric" | "query_plan" | ..., ...}`` (see
+    ``pycaret_server.analyst_reports.sources``). ``timetable`` is a pred-schedule
+    timetable or ``{"frequency": "interval", "every_minutes": n}`` in ``timezone``.
+    ``delivery`` is ``{"email": {"enabled", "user_ids"}, "webhook": {"enabled"}}``.
+    ``mode`` ``report`` delivers every run; ``alert`` delivers only when ``alert``
+    (``{"op", "value", "cooldown_minutes"}``) breaches. ``state`` keeps
+    ``last_value`` (the previous scheduled run), ``breached`` and ``last_fired_at``.
+    ``created_by`` is the identity runs act as.
+    """
+
+    __tablename__ = "report_schedules"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="en")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    mode: Mapped[str] = mapped_column(String(8), nullable=False, default="report")
+    source: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timetable: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    delivery: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    alert: Mapped[dict | None] = mapped_column(JSON)
+    state: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    failure_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class ReportRun(UUIDMixin, TimestampMixin, Base):
+    """One run of a :class:`ReportSchedule`: what happened and who got it."""
+
+    __tablename__ = "report_runs"
+
+    schedule_id: Mapped[str] = mapped_column(
+        ForeignKey("report_schedules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    # schedule | manual
+    trigger: Mapped[str] = mapped_column(String(10), nullable=False, default="schedule")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    rows: Mapped[int | None] = mapped_column(Integer)
+    value: Mapped[float | None] = mapped_column(Float)
+    previous_value: Mapped[float | None] = mapped_column(Float)
+    alert_fired: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
+    #: ``{"email": [addresses], "webhook": n}`` of what was really delivered.
+    delivered_to: Mapped[dict | None] = mapped_column(JSON)
+    #: ``{"email": {...}, "webhook": {...}, "alert": {...}}``: per-channel status.
+    details: Mapped[dict | None] = mapped_column(JSON)
