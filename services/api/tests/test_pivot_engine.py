@@ -293,9 +293,9 @@ def test_top_n_merges_the_rest_before_aggregating():
         {"rows": [{"column": "region", "top_n": 1}], "measures": [{"fn": "median", "column": "units", "as": "med"}]},
     )
     g = grid(res)
-    assert [r["keys"] for r in res["rows"]] == [["north"], ["Other"], []]
-    assert g[("data", ("north",))] == [20]
-    assert g[("data", ("Other",))] == [40]  # median of 30, 40, 50 (not of the cell medians 35 and 50)
+    assert [r["keys"] for r in res["rows"]] == [["east"], ["Other"], []]  # medians: east 50, south 35, north 20
+    assert g[("data", ("east",))] == [50]
+    assert g[("data", ("Other",))] == [30]  # median of 10, 20, 30, 40, 60 (not of the cell medians 20 and 35)
     assert g[("total", ())] == [35]
     assert res["rows"][1]["specials"] == ["other"]
 
