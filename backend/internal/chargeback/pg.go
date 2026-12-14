@@ -182,7 +182,7 @@ func (p *PG) Log(ctx context.Context, org string) ([]LogEntry, error) {
 func UsageSQL(ctx context.Context, db OrgTx, org string, from, to time.Time) ([]Use, error) {
 	out := []Use{}
 	err := db.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT agent_id, COALESCE(office_id,''), cost_usd, COALESCE(request_id,'') FROM usage_entries WHERE org_id=$1 AND ts >= $2 AND ts < $3 AND cost_usd > 0`, org, from, to)
+		rows, err := tx.Query(ctx, `SELECT u.agent_id, COALESCE(u.office_id,''), u.cost_usd, COALESCE(u.request_id,'') FROM usage_entries u WHERE u.org_id=$1 AND u.ts >= $2 AND u.ts < $3 AND u.cost_usd > 0 AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.org_id = u.org_id AND r.id = u.request_id AND r.practice)`, org, from, to)
 		if err != nil {
 			return err
 		}

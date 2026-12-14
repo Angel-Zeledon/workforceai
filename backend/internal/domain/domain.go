@@ -525,6 +525,9 @@ type Request struct {
 	// OfficeID is the office the request was asked from ("" = General or unknown: what was written before offices
 	// scoped work). Its tasks and messages inherit it and its agents use only that office's memory and files.
 	OfficeID string `json:"office_id,omitempty"`
+	// Practice is set by the SERVER, when the request is made with the sample files of a department's practice mode («modo
+	// práctica»). Every report and metric leaves it out; nothing a person writes can set or clear it (application/practice.go).
+	Practice bool `json:"practice,omitempty"`
 
 	Plan Plan `json:"-"`
 }

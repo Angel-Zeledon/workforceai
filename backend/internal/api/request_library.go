@@ -48,6 +48,7 @@ func (s *server) mountRequestLibrary(r chi.Router) {
 	r.With(write).Post("/request-library/{id}/fill", s.rlFill)
 	r.Get("/request-library/{id}/versions", s.rlVersions)
 	r.With(write).Delete("/request-library/{id}", s.rlArchive)
+	r.With(write).Post("/request-library/{id}/restore", s.rlRestore) // «Retirar» is reversible
 }
 
 // rlAccess answers "who may do what" for one request from the offices model.
@@ -55,6 +56,9 @@ type rlAccess struct {
 	m   *offices.Model // nil: no departments, only General exists
 	v   offices.Viewer
 	uid string
+	// champ are the departments whose champion the person is: they curate that department's library (publish what the people
+	// propose, retire what nobody uses) and nothing else of it, and never another department's.
+	champ map[string]bool
 }
 
 func (s *server) rlAccessOf(r *http.Request) (rlAccess, error) {
@@ -62,6 +66,14 @@ func (s *server) rlAccessOf(r *http.Request) (rlAccess, error) {
 	a.uid = a.v.UserID
 	if a.uid == "" {
 		a.uid = "local"
+	}
+	if s.DeptStart != nil && a.v.UserID != "" {
+		if offs, err := s.DeptStart.ChampionOffices(r.Context(), s.org(r), a.v.UserID); err == nil && len(offs) > 0 {
+			a.champ = map[string]bool{}
+			for _, o := range offs {
+				a.champ[o] = true
+			}
+		}
 	}
 	if s.Offices != nil {
 		m, err := s.Offices.Model(r.Context(), s.org(r))
@@ -103,6 +115,9 @@ func (a rlAccess) manage(office string) bool {
 	o, _ := a.m.Office(office)
 	if o.Visibility == offices.Private && !a.m.IsMember(a.uid, office) {
 		return false
+	}
+	if a.champ[office] && office != offices.GeneralID && a.m.IsMember(a.uid, office) {
+		return true
 	}
 	return a.m.CanManage(a.v, office)
 }
@@ -310,6 +325,24 @@ func (s *server) rlArchive(w http.ResponseWriter, r *http.Request) {
 	}
 	it.Status = requestlib.Archived
 	s.rlSave(w, r, a, it, http.StatusOK, "requestlib.archived")
+}
+
+// rlRestore brings a retired request back to the library of its department (who may retire it may restore it).
+func (s *server) rlRestore(w http.ResponseWriter, r *http.Request) {
+	a, it, ok := s.rlLoad(w, r)
+	if !ok {
+		return
+	}
+	if !a.view(it).CanEdit {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the author or the lead of the department restores this request")
+		return
+	}
+	if it.Status != requestlib.Archived {
+		codeErr(w, http.StatusConflict, "conflict", "Este pedido no está retirado.")
+		return
+	}
+	it.Status = requestlib.Published
+	s.rlSave(w, r, a, it, http.StatusOK, "requestlib.restored")
 }
 
 func (s *server) rlUse(w http.ResponseWriter, r *http.Request) {

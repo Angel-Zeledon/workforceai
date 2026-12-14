@@ -18,6 +18,12 @@ import (
 // roles and folders). It grants nothing, is best-effort (a failure is only logged) and does it once: a title that the
 // department's library already has is not added again.
 func (s *server) applyDepartmentPack(ctx context.Context, org string, v offices.Viewer, o offices.Office, prof roles.Profession, created []string) {
+	// the department's type decides its first week, its sample files and its success criteria
+	if s.DeptStart != nil {
+		if err := s.DeptStart.SetProfession(ctx, org, o.ID, prof.Key, v.UserID, time.Now().UTC()); err != nil {
+			s.Log.Warn("teams: department type not recorded", "office", o.ID, "err", err)
+		}
+	}
 	pack, ok := deptpacks.For(prof.Key)
 	if !ok {
 		return

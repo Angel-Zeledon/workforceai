@@ -212,7 +212,7 @@ func TestDepartmentLeadSeesItsPackRequests(t *testing.T) {
 }
 
 // A department created by hand through the same door as the sign-up gets its pack too, in the organization's language,
-// and a profession without a pack (marketing) gets none.
+// and a profession without a pack (education) gets none.
 func TestCreatedDepartmentGetsItsPackInTheOrgLanguage(t *testing.T) {
 	e := newPackEnv(t)
 	s := e.signup(auth.RegisterInput{Email: "ceo@empresa.com", Name: "Ceo", OrgName: "Empresa", Audience: auth.AudienceCompany, Locale: "en"})
@@ -249,13 +249,13 @@ func TestCreatedDepartmentGetsItsPackInTheOrgLanguage(t *testing.T) {
 	if _, err := e.dr.FileByPath(application.WithOrg(context.Background(), s.OrgID), "/Offices/Procurement/Suggested tasks.md"); err != nil {
 		t.Fatal(err)
 	}
-	if c := e.call("POST", "/api/v1/teams", s.AccessToken, map[string]any{"profession": "marketing"}, &out); c != 201 {
-		t.Fatalf("create marketing = %d", c)
+	if c := e.call("POST", "/api/v1/teams", s.AccessToken, map[string]any{"profession": "education"}, &out); c != 201 {
+		t.Fatalf("create education = %d", c)
 	}
 	after, _ := e.rl.List(context.Background(), s.OrgID)
 	for _, it := range after {
 		if it.OfficeID == out.Team.ID {
-			t.Fatalf("marketing has no pack: %+v", it)
+			t.Fatalf("education has no pack: %+v", it)
 		}
 	}
 }

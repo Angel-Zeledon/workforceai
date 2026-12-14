@@ -21,6 +21,7 @@ import { entryApi } from "@/lib/entryApi";
 import { cyclesApi, type CycleSuggestion } from "@/lib/cyclesApi";
 import { mergeSuggestions } from "@/lib/cyclesLogic";
 import { answeredLabel, loadPin, questionLabels, savePin, togglePin, type EntryAgent } from "@/lib/entryLogic";
+import { FirstWeekCard } from "./FirstWeekCard";
 import { QuotaLine } from "./QuotaLine";
 import { UsageNotice } from "./UsageNotice";
 import { ChatPrivacyNotice } from "./ChatPrivacyNotice";
@@ -349,6 +350,7 @@ export function SimpleHome() {
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <FirstWeekCard />
               <UsageNotice />
               <ChatPrivacyNotice />
               <QuotaLine />

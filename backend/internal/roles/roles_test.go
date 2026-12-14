@@ -62,7 +62,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 		}
 		ids[tp.ID] = true
 	}
-	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor", "support", "procurement"} {
+	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor", "support", "procurement", "marketing", "it_support"} {
 		tp, ok := Get(id)
 		if !ok || tp.Seed != nil {
 			t.Fatalf("%s must be a hireable template outside the demo org", id)
@@ -71,7 +71,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 			t.Fatalf("%s: a new role starts at approve_each, got %s", id, tp.Autonomy.Default)
 		}
 	}
-	if len(ids) != 15 {
+	if len(ids) != 17 {
 		t.Fatalf("templates = %d", len(ids))
 	}
 }
@@ -212,7 +212,7 @@ func TestTemplatesRecommendOnlyGenericConnections(t *testing.T) {
 // keywords, normal human skin tones, a name pool, amber tier with approval before acting.
 func TestSupportAndProcurementSpecialties(t *testing.T) {
 	skin := regexp.MustCompile(`^#[c-f][0-9a-f]{5}$`)
-	for _, id := range []string{"support", "procurement"} {
+	for _, id := range []string{"support", "procurement", "marketing", "it_support"} {
 		tp, ok := Get(id)
 		if !ok || tp.Seed != nil {
 			t.Fatalf("%s must be a hireable template", id)

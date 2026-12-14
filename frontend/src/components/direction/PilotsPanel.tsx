@@ -4,6 +4,8 @@ import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
 import { pilotsApi, type EndPlan, type Pilot, type PilotDetail } from "@/lib/pilotsApi";
 import { DATA_HANDLINGS, PILOT_METRICS, endKey, endProblem, decisionsFor, defaultDirection, daysKey, emptyCriterion, emptyPilot, extendProblem, isPct, needsDecision, pilotProblem, progressPct, statusTone, targetText, type PilotDraft } from "@/lib/pilotsLogic";
+import { deptStartApi } from "@/lib/deptStartApi";
+import { criteriaToDraft } from "@/lib/deptStartLogic";
 import { Btn } from "../ui";
 import { gov, type Member } from "../admin/governanceApi";
 import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "../admin/AdminParts";
@@ -164,6 +166,15 @@ function PilotForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   }, []);
   const toggle = (k: "offices" | "participants", v: string) => setD({ ...d, [k]: d[k].includes(v) ? d[k].filter((x) => x !== v) : [...d[k], v] });
   const setCrit = (i: number, patch: Partial<PilotDraft["criteria"][number]>) => setD({ ...d, criteria: d.criteria.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  // the success criteria usual for the type of the chosen departments (editable afterwards)
+  const loadDefaults = async () => {
+    try {
+      const drafts = criteriaToDraft(await deptStartApi.defaults(d.offices), d.offices);
+      if (drafts.length === 0) { setMsg({ kind: "err", text: t("pilot.f.defaults.none") }); return; }
+      setD({ ...d, criteria: drafts.map((c) => ({ ...c, metric: c.metric as PilotDraft["criteria"][number]["metric"] })) });
+      setMsg(null);
+    } catch (e) { setMsg({ kind: "err", text: errText(e) }); }
+  };
   const save = async () => {
     const p = pilotProblem(d, today());
     if (p) { setMsg({ kind: "err", text: t(p) }); return; }
@@ -197,6 +208,7 @@ function PilotForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
           </div>
         ))}
         {d.criteria.length < 8 && <Btn onClick={() => setD({ ...d, criteria: [...d.criteria, emptyCriterion()] })}>{t("pilot.f.addCrit")}</Btn>}
+        {d.offices.length > 0 && <Btn onClick={loadDefaults} data-testid="pilot-defaults">{t("pilot.f.defaults")}</Btn>}
       </div>
       <div className="flex gap-2"><Btn kind="primary" onClick={save} data-testid="pilot-create">{t("pilot.f.create")}</Btn><Btn onClick={onCancel}>{t("pilot.cancel")}</Btn></div>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}

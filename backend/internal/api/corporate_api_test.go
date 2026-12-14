@@ -9,7 +9,9 @@ import (
 	"aiworkforce/backend/internal/approvalsla"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/contract"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/procurement"
+	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rollout"
 )
 
@@ -22,6 +24,8 @@ func rolloutEnv(t *testing.T) (*privateWork, *contract.Mem) {
 		o.deps = func(d *api.Deps) {
 			prev(d)
 			d.Contracts = cs
+			d.DeptStart = deptstart.NewMemStore()
+			d.RequestLibrary = requestlib.NewMemStore()
 			tree := &rollout.OfficesTree{Svc: d.Offices}
 			rs := &rollout.Service{Store: rollout.NewMem(), Tree: tree}
 			d.Corporate = &api.CorporateDeps{Rollout: rs,

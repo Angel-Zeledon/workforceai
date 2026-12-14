@@ -52,6 +52,7 @@ import (
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/deptdefaults"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/dlp"
@@ -267,6 +268,10 @@ type Deps struct {
 	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
+	// DeptStart serves the first week, the practice mode, the success criteria and the champions (dept_start.go). Optional.
+	DeptStart deptstart.Store
+	// DeptMetrics measures the success criteria with the data the platform keeps, never with practice work. Optional.
+	DeptMetrics pilots.Metrics
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
 	RequestLibrary requestlib.Store
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
@@ -592,6 +597,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
 			s.mountAgentTenure(r)    // temporary helpers: end date, extend, let it end (agent_tenure.go)
 			s.mountAcademy(r)        // training centre: progress, exams and Mi equipo (academy.go)
+			s.mountDeptStart(r)      // first week, practice mode, success criteria, champions (dept_start.go)
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r)    // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r)   // F4: configuration history of each agent, "go back to how it was" (agent_history.go)

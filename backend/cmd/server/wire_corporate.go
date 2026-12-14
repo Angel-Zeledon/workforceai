@@ -11,6 +11,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/approvalsla"
 	"aiworkforce/backend/internal/contract"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
@@ -161,6 +162,10 @@ func (m *rolloutMetrics) Measure(ctx context.Context, org string, depts []string
 		}
 	}
 	out.People = len(people)
+	practice := map[string]bool{}
+	if reqs, err := m.store.ListRequests(application.WithOrg(ctx, org), org); err == nil {
+		practice = deptstart.PracticeRequests(reqs) // practice must not make a wave look adopted
+	}
 	agentIn := func(id string) bool { return in[model.Agent(id).OfficeID] }
 	active := map[string]bool{}
 	if m.audit != nil {
@@ -172,6 +177,9 @@ func (m *rolloutMetrics) Measure(ctx context.Context, org string, depts []string
 					return out, err
 				}
 				for _, e := range res.Items {
+					if action == "request.created" && practice[e.RequestID] {
+						continue
+					}
 					switch action {
 					case "tool.denied": // the actor is the agent
 						if agentIn(e.Actor) {
@@ -219,6 +227,9 @@ func (m *rolloutMetrics) Measure(ctx context.Context, org string, depts []string
 		if uses, err := m.deps.Chargeback.Src.Usage(ctx, org, from, to); err == nil {
 			var usd float64
 			for _, u := range uses {
+				if practice[u.RequestID] {
+					continue
+				}
 				off := u.OfficeID
 				if off == "" {
 					off = model.Agent(u.AgentID).OfficeID

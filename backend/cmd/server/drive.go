@@ -147,6 +147,15 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 	svc := drive.New(drive.Config{Store: dstore, Objects: sealedObjects(objects), OrgID: cfg.App.OrgID, Limits: driveLimits(objects), Log: log, PlanLimits: planLimits,
 		SpoolDir:  os.Getenv("DRIVE_SPOOL_DIR"),
 		WriteGate: driveReadOnlyGate(cw.ctl),
+		IsPractice: func(pctx context.Context) bool { // the work of a request that the server marked as practice (domain.Request.Practice)
+			id := application.RequestIDFrom(pctx)
+			if id == "" {
+				return false
+			}
+			org := application.OrgFrom(pctx, cfg.App.OrgID)
+			r, err := store.GetRequest(pctx, org, id)
+			return err == nil && r.Practice
+		},
 		Audit: func(actx context.Context, org string, e drive.AuditEntry) {
 			d := map[string]any{"actor_kind": e.Actor.Kind}
 			for k, v := range e.Details {

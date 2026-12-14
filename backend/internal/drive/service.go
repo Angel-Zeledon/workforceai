@@ -74,6 +74,9 @@ type Config struct {
 	// WriteGate refuses every change while the organization is in read-only
 	// mode (returns ErrReadOnly; must fail closed). nil = always open (tests).
 	WriteGate func(ctx context.Context, org string) error
+	// IsPractice reports whether the work of ctx is a practice request (nil = never): only then do searches reach the sample files
+	// of a department's practice mode (practice.go).
+	IsPractice func(ctx context.Context) bool
 	// Audit records every write. nil = no audit (tests only).
 	Audit func(ctx context.Context, org string, e AuditEntry)
 	Now   func() time.Time
@@ -1201,6 +1204,7 @@ func (s *Service) Retrieve(ctx context.Context, q RetrieveQuery) ([]Hit, error) 
 			lim = 20
 		}
 		hits, err := s.cfg.Store.Search(ctx, s.org(ctx), SearchQuery{Terms: q.Terms, Under: q.Under, Limit: lim})
+		hits = s.withoutPractice(ctx, hits)
 		if hits == nil {
 			hits = []Hit{}
 		}
@@ -1221,6 +1225,7 @@ func (s *Service) Retrieve(ctx context.Context, q RetrieveQuery) ([]Hit, error) 
 		cfg = "spanish"
 	}
 	hits, err := s.cfg.Store.Search(ctx, s.org(ctx), SearchQuery{Query: q.Query, Under: q.Under, Limit: lim, Config: cfg})
+	hits = s.withoutPractice(ctx, hits)
 	if hits == nil {
 		hits = []Hit{}
 	}

@@ -78,8 +78,12 @@ func (s StoreSignals) Collect(ctx context.Context, org, agentID string, since, b
 	if err != nil {
 		return c, err
 	}
+	practice, err := application.PracticeIDs(ctx, s.Store, org) // practice work says nothing about how far an agent can be trusted
+	if err != nil {
+		return c, err
+	}
 	for _, t := range tasks {
-		if t.AgentID != agentID || !taskAt(t).After(since) {
+		if practice[t.RequestID] || t.AgentID != agentID || !taskAt(t).After(since) {
 			continue
 		}
 		switch t.Status {
