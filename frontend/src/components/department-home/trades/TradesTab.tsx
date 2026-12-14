@@ -8,6 +8,7 @@ import { SECTIONS, resolveSection, tone, type Action, type Field, type Row, type
 import type { DeptOffice } from "@/lib/departmentHomeLogic";
 import type { PersonRef } from "@/lib/officesLogic";
 import { btnGhost } from "../../org/shared";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 import { InspectionCreate, PhotoInput, ScanReview } from "./TradesScreens";
 import { Badge, FilePick, Notice, Section, card, field, useRun } from "../sales/shared";
 
@@ -73,7 +74,7 @@ function Panel({ def, office, people }: { def: SectionDef; office: DeptOffice; p
     <Section title={t(`tr.sec.${def.key}`)} help={TRADE_HELP[def.key]} hint={t(`tr.hint.${def.key}`)} actions={(def.create || def.custom === "inspections") && <button type="button" className={btnGhost} data-testid="tr-new" onClick={() => setOpen(!open)}>{t("tr.new")}</button>}>
       <Notice err={err} onRetry={load} />
       {open && def.create && (
-        <Form fields={def.create.fields} people={people} office={office.id} submitLabel={t("tr.save")} busy={busy === "create"}
+        <Form assistId={def.key === "incidents" ? "incident-report" : undefined} fields={def.create.fields} people={people} office={office.id} submitLabel={t("tr.save")} busy={busy === "create"}
           onSubmit={(v, done) => run("create", () => tradesApi.post(def.create!.path, def.create!.build(v, office.id)), () => { done(); setOpen(false); load(); })} />
       )}
       {open && def.custom === "inspections" && <InspectionCreate office={office.id} people={people} done={() => { setOpen(false); load(); }} />}
@@ -115,17 +116,26 @@ function ActionButton({ a, r, people, busy, run, reload }: { a: Action; r: Row; 
   );
 }
 
-function Form({ fields, people, office, onSubmit, submitLabel, busy }: { fields: Field[]; people: PersonRef[]; office?: string; onSubmit: (v: Values, done: () => void) => void; submitLabel: string; busy: boolean }) {
+function Form({ fields, people, office, onSubmit, submitLabel, busy, assistId }: { assistId?: string; fields: Field[]; people: PersonRef[]; office?: string; onSubmit: (v: Values, done: () => void) => void; submitLabel: string; busy: boolean }) {
   const { t } = useT();
   const [v, setV] = useState<Values>({});
   const set = (n: string, x: unknown) => setV((p) => ({ ...p, [n]: x }));
   const ok = fields.every((f) => !f.required || (v[f.name] != null && v[f.name] !== ""));
+  // voice / typed control (the incident report): only plain fields (text, area, number, date, select); saving is a confirmed action
+  const plain = fields.filter((f) => ["text", "area", "number", "date", "select"].includes(f.kind));
+  const hi = useAssistForm("incident-report", {
+    enabled: assistId === "incident-report",
+    values: Object.fromEntries(plain.map((f) => [f.name, v[f.name] == null ? "" : String(v[f.name])])),
+    set: Object.fromEntries(plain.map((f) => [f.name, (x: string) => set(f.name, x)])),
+    options: Object.fromEntries(plain.filter((f) => f.kind === "select").map((f) => [f.name, (f.options ?? []).map((o) => ({ value: o, label: t(`tr.o.${o}`) }))])),
+    actions: { save: () => { if (ok && !busy) onSubmit(v, () => setV({})); } },
+  });
   return (
     <form className={`${card} mb-3 grid gap-2 sm:grid-cols-2`} onSubmit={(e) => { e.preventDefault(); if (ok) onSubmit(v, () => setV({})); }}>
       {fields.map((f) => (
         <label key={f.name} className={`grid gap-1 text-[12px] text-ink2 ${f.kind === "area" || f.kind === "photo" ? "sm:col-span-2" : ""}`}>
           <span>{label(t, f.name)}{f.required ? " *" : ""}</span>
-          <Input f={f} value={v[f.name]} set={(x) => set(f.name, x)} people={people} office={office} />
+          <span className={`block rounded-[10px] ${hi(f.name)}`}><Input f={f} value={v[f.name]} set={(x) => set(f.name, x)} people={people} office={office} /></span>
         </label>
       ))}
       <div className="sm:col-span-2"><button type="submit" disabled={!ok || busy} className="min-h-10 rounded-lg bg-accent px-4 text-[13px] font-semibold text-white disabled:opacity-50">{submitLabel}</button></div>

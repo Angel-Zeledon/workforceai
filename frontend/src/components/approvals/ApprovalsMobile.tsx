@@ -14,6 +14,7 @@ import { ApprovalReason } from "./ApprovalReason";
 import { PendingCard } from "./PendingCard";
 import { RememberApproval } from "./RememberApproval";
 import { ConceptHelp } from "../concepts/ConceptHelp";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 
 type PushState = "loading" | "unsupported" | "unavailable" | "denied" | "off" | "on";
 
@@ -96,6 +97,15 @@ function ApprovalItem({ a, focused, onDone }: { a: Approval; focused: boolean; o
     try { await call("POST", `/approvals/${encodeURIComponent(a.id)}/decision`, { decision: d, ...(scope ? { scope } : {}), ...(selfOnly && d === "approve" ? { note: reason.trim() } : {}) }); onDone(); }
     catch { setErr(true); setBusy(false); }
   };
+  // voice / typed control: only the approval the person opened (focused); approving or rejecting is always confirmed first,
+  // «approve all» is not an action the assistant runs
+  const hi = useAssistForm("approval-decision", {
+    enabled: focused && can && a.status === "pending",
+    values: { reason },
+    set: { reason: setReason },
+    locked: selfOnly ? [] : ["reason"],
+    actions: { approve: async () => { if (!needReason) await decide("approve"); }, reject: () => decide("reject") },
+  });
   // Only internal, reversible actions of a project can be remembered (the server checks it again).
   const canRemember = !!a.standing_eligible && !!a.project_id;
   const total = a.required_approvals ?? 1;
@@ -127,7 +137,7 @@ function ApprovalItem({ a, focused, onDone }: { a: Approval; focused: boolean; o
           <div className="mb-3 rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-[12.5px] text-accent" data-testid={`approval-self-only-${a.id}`}>
             <p>{t("doa.selfOnly")}</p>
             <label className="mt-2 block text-[11.5px] font-medium text-ink2">{t("doa.selfReason")}
-              <textarea data-testid={`approval-self-reason-${a.id}`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 w-full rounded-md border border-line bg-panel px-2 py-1.5 text-[13px] text-ink" />
+              <textarea data-testid={`approval-self-reason-${a.id}`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className={`mt-1 w-full rounded-md border border-line bg-panel px-2 py-1.5 text-[13px] text-ink ${hi("reason")}`} />
             </label>
             {needReason && <p className="mt-1 text-[11.5px] text-mute">{t("doa.selfReasonHelp")}</p>}
           </div>

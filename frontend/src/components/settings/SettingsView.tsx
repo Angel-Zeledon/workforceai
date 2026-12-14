@@ -1,4 +1,5 @@
 "use client";
+import { VoiceSettings } from "./VoiceSettings";
 import type { ConceptId } from "@/lib/conceptRegistry";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -47,19 +48,19 @@ import { useOffice3d } from "@/lib/preferences";
 
 /** Sub-pages of Settings. The URL (/settings?s=...) says which one is open, so the browser's Back button and the
  *  sidebar both just work: nothing needs a "Close" button. */
-const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "m365", "siem", "license"] as const;
+const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "m365", "siem", "license", "voice"] as const;
 type Sub = (typeof SUBS)[number];
 const SUB_TITLE: Record<Sub, string> = {
   dataprotect: "dp.title", holding: "hold.title", channels: "chn.title", m365: "m365.title", siem: "siem.title", license: "license.title",
   exceptional: "func.xa.title", officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
-  kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
+  kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title", voice: "vs.title",
 };
 
 /** «(?)» of each sub-page of Settings (concept registry). */
 const SUB_HELP: Partial<Record<Sub, ConceptId>> = {
   dataprotect: "dlp", holding: "holding", channels: "channels", m365: "connScope", siem: "auditChain", exceptional: "breakGlass",
-  kill: "killCompany", data: "docRetention", identity: "sso", approvals: "autonomy", hire: "position", members: "external",
+  kill: "killCompany", data: "docRetention", identity: "sso", approvals: "autonomy", hire: "position", members: "external", voice: "voiceMode",
 };
 
 /** where the templates live now: the single library of Proyectos (quick requests + projects) */
@@ -179,6 +180,7 @@ export function SettingsView() {
             {sub === "account" && (noSession ? <NeedsSession /> : <AccountSecurity />)}
             {sub === "data" && <DataPrivacy />}
             {sub === "costs" && <MyCosts />}
+            {sub === "voice" && <VoiceSettings />}
             {sub === "approvals" && <ApprovalSettings />}
             {sub === "plan" && <PlanBilling />}
             {sub === "identity" && (noSession ? <NeedsSession /> : <IdentitySettings />)}
@@ -230,6 +232,7 @@ export function SettingsView() {
     { id: "kill", group: "safety", tour: "settings.killswitch", testid: "settings-killswitch", icon: "power", danger: true, title: level === "none" ? t("ctl.killswitch.title") : t(`ctl.level.${level}`), body: t("settings.page.kill"), disabled: level === "none" && !isAdmin, run: () => open(level === "none" ? "kill" : "security") },
     { id: "account", group: "account", testid: "settings-account", icon: "shield", title: t("mfa.rowTitle"), body: t("mfa.rowBody"), hidden: !signedIn, run: () => open("account") },
     { id: "costs", group: "account", testid: "settings-costs", icon: "bag", title: t("mycosts.title"), body: t("mycosts.rowBody"), hidden: !signedIn || !canPlan, run: () => open("costs") },
+    { id: "voice", group: "account", testid: "settings-voice", icon: "chat", title: t("vs.title"), body: t("vs.enabledHint"), hidden: !signedIn, run: () => open("voice") },
     { id: "data", group: "account", testid: "settings-data", icon: "layout", title: t("data.title"), body: t("settings.page.data"), hidden: !signedIn, run: () => open("data") },
     // only found by searching: things that moved to another home or live inside another screen
     { id: "hire", group: "workspace", searchOnly: true, testid: "settings-hire", icon: "plus", title: t("hire.open"), body: t("settings.page.hire"), disabled: !isAdmin, run: () => open("hire") },

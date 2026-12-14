@@ -196,3 +196,21 @@ button:not(:disabled):active, a.ac-press:active { transform: scale(0.985); }
 
 /* Labels and headings read as plain sentences: no spaced capitals anywhere in the app (owner, 2026-11-24). */
 .uppercase { text-transform: none; letter-spacing: 0 !important; }
+
+/* Modo de voz: círculo azul de marca, calmo. Respira despacio; sin parpadeos. */
+.vm-orb { position: relative; display: block; width: 168px; height: 168px; }
+.vm-orb-core, .vm-orb-ring { position: absolute; inset: 0; border-radius: 9999px; }
+.vm-orb-core { margin: 24px; background: radial-gradient(circle at 35% 30%, #5BA3E8 0%, #0A66C2 62%, #08508F 100%); box-shadow: 0 8px 28px rgba(10, 102, 194, .28); transition: transform .5s ease, filter .5s ease; animation: vm-breathe 5.5s ease-in-out infinite; }
+.vm-orb-ring { border: 2px solid rgba(10, 102, 194, .22); transform: scale(.82); opacity: 0; }
+.vm-orb[data-state="listening"] .vm-orb-core { transform: scale(1.12); animation-duration: 2.8s; }
+.vm-orb[data-state="listening"] .vm-orb-ring { opacity: 1; animation: vm-ring 2.8s ease-out infinite; }
+.vm-orb[data-state="thinking"] .vm-orb-core, .vm-orb[data-state="acting"] .vm-orb-core { filter: saturate(.75) brightness(1.06); animation-duration: 3.2s; }
+.vm-orb[data-state="speaking"] .vm-orb-core { transform: scale(1.06); animation-duration: 1.9s; }
+.vm-orb[data-state="idle"] .vm-orb-core { filter: saturate(.7) brightness(1.08); }
+@keyframes vm-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.045; } }
+@keyframes vm-ring { 0% { transform: scale(.85); opacity: .9; } 100% { transform: scale(1.18); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vm-orb-core, .vm-orb-ring { animation: none !important; } }
+[data-reduce="1"] .vm-orb-core, [data-reduce="1"] .vm-orb-ring { animation: none !important; }
+
+/* Campos que el asistente de la interfaz acaba de rellenar (vista previa hasta «Dejar así» o «Deshacer»). */
+.wf-assist-hi { outline: 2px solid #0A66C2; outline-offset: 1px; background-color: #E8F1FB !important; border-radius: 10px; }

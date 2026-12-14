@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { call } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 import { useCloseLabel } from "../nav/pageMode";
 import { useCan, useSession } from "@/lib/session";
 import { Btn } from "../ui";
@@ -88,6 +89,20 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
     setCopied(false);
     setEmail("");
   });
+  // voice / typed control: the invitation is only sent when the person confirms (action «send»)
+  const roleOpts = assignable(myRole).map((r) => ({ value: r, label: t(`members.roles.${r}`) }));
+  const hi = useAssistForm("invite-person", {
+    values: { email, role, team: dept, profession, lead },
+    set: {
+      email: setEmail,
+      role: (v) => { if (roleOpts.some((o) => o.value === v)) setRole(v); },
+      team: (v) => { if (v === "" || depts.some((d) => d.id === v)) { setDept(v); if (!v) setLead(false); } },
+      profession: (v) => { if (v === "" || (PROFESSIONS as readonly string[]).includes(v)) setProfession(v); },
+      lead: (v) => { if (dept) setLead(v === "true"); },
+    },
+    options: { role: roleOpts, team: depts.map((d) => ({ value: d.id, label: d.name })), profession: PROFESSIONS.map((p) => ({ value: p, label: t(`e1.profession.${p}`) })) },
+    actions: { send: async () => { if (email.includes("@")) await invite(); } },
+  });
   const copy = async () => {
     if (!link) return;
     try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* the link stays selectable */ }
@@ -129,20 +144,20 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
         <div className="mt-4 rounded-xl border border-line bg-panel2 p-3">
           <h3 className="text-sm font-semibold">{t("members.invite.title")}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
-            <input data-testid="invite-email" type="email" placeholder={t("auth.email")} className={`${inputCls} min-w-0 basis-full flex-1 sm:basis-auto sm:min-w-[200px]`} value={email} onChange={(e) => setEmail(e.target.value)} />
-            <select data-testid="invite-role" aria-label={t("members.role")} className={`${inputCls} !w-auto`} value={role} onChange={(e) => setRole(e.target.value)}>
+            <input data-testid="invite-email" type="email" placeholder={t("auth.email")} className={`${inputCls} min-w-0 basis-full flex-1 sm:basis-auto sm:min-w-[200px] ${hi("email")}`} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <select data-testid="invite-role" aria-label={t("members.role")} className={`${inputCls} !w-auto ${hi("role")}`} value={role} onChange={(e) => setRole(e.target.value)}>
               {assignable(myRole).map((r) => <option key={r} value={r}>{t(`members.roles.${r}`)}</option>)}
             </select>
             <Btn kind="primary" data-testid="invite-send" disabled={!email.includes("@")} onClick={invite}>{t("members.invite.send")}</Btn>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {depts.length > 0 && (
-              <select data-testid="invite-team" aria-label={t("e1.invite.team")} className={`${inputCls} !w-auto`} value={dept} onChange={(e) => { setDept(e.target.value); if (!e.target.value) setLead(false); }}>
+              <select data-testid="invite-team" aria-label={t("e1.invite.team")} className={`${inputCls} !w-auto ${hi("team")}`} value={dept} onChange={(e) => { setDept(e.target.value); if (!e.target.value) setLead(false); }}>
                 <option value="">{t("e1.invite.noTeam")}</option>
                 {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             )}
-            <select data-testid="invite-profession" aria-label={t("e1.signup.profession")} className={`${inputCls} !w-auto`} value={profession} onChange={(e) => setProfession(e.target.value)}>
+            <select data-testid="invite-profession" aria-label={t("e1.signup.profession")} className={`${inputCls} !w-auto ${hi("profession")}`} value={profession} onChange={(e) => setProfession(e.target.value)}>
               <option value="">{t("e1.invite.noProfession")}</option>
               {PROFESSIONS.map((p) => <option key={p} value={p}>{t(`e1.profession.${p}`)}</option>)}
             </select>

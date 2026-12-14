@@ -104,6 +104,8 @@ export const CONCEPT_GUIDE = {
   sop: "mi-departamento",
   agentIdentity: "aprobaciones-y-seguridad",
   capabilities: "habilidades",
+  voiceMode: "tu-chat",
+  uiAssist: "tu-chat",
 } as const satisfies Record<string, string | null>;
 
 export type ConceptId = keyof typeof CONCEPT_GUIDE;

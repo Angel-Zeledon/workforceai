@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useT } from "@/lib/i18n";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 import { readableName } from "@/lib/toolLabel";
 import { agentBuilderApi } from "@/lib/agentBuilderApi";
 import { officesApi } from "@/lib/officesApi";
@@ -84,6 +85,15 @@ export function AgentBuilder({ officeId, embedded = false }: { officeId?: string
     if (r) { setDraft(r); reload(); }
   };
 
+  // voice / typed control: the four text fields of the first step; it moves to the next step only when the step is complete
+  const onWhat = view === "wizard" && step === "what" && !(draft && !draft.can_edit);
+  const hi = useAssistForm("agent-builder", {
+    enabled: onWhat,
+    values: { name: spec.name, title: spec.title, purpose: spec.purpose, instructions: spec.instructions },
+    set: { name: (v) => setSpec({ ...spec, name: v }), title: (v) => setSpec({ ...spec, title: v }), purpose: (v) => setSpec({ ...spec, purpose: v }), instructions: (v) => setSpec({ ...spec, instructions: v }) },
+    actions: { next: async () => { if (stepMissing(step, spec).length === 0) await go(nextStep(step)); } },
+  });
+
   if (loadError && !offices) return <p role="alert" data-testid="builder-error" className="text-sm font-semibold text-red-600">{t("builder.error.load")}</p>;
   if (!offices) return <div className="text-sm text-mute">{t("builder.loading")}</div>;
   if (offices.length === 0 && !officeId) return <p className="text-[13px] text-mute" data-testid="builder-none">{t("builder.noOffice")}</p>;
@@ -148,7 +158,7 @@ export function AgentBuilder({ officeId, embedded = false }: { officeId?: string
               ))}
             </ol>
             <p className="text-[12px] text-mute">{t("builder.step.n", { n: stepIndex(step) + 1, total: STEPS.length })}</p>
-            <StepBody step={step} spec={spec} setSpec={setSpec} options={options} members={members} draft={draft} leads={leads} locale={locale}
+            <StepBody hi={hi} step={step} spec={spec} setSpec={setSpec} options={options} members={members} draft={draft} leads={leads} locale={locale}
               busy={busy} onFinish={() => decide("finish", (d) => agentBuilderApi.finish(d.id), t("builder.created"))}
               onPropose={() => decide("propose", (d) => agentBuilderApi.propose(d.id), t("builder.sent"))}
               onApprove={() => decide("approve", (d) => agentBuilderApi.approve(d.id), t("builder.created"))}
@@ -173,8 +183,8 @@ function Label({ text, hint, children }: { text: string; hint?: string; children
   return <label className="grid gap-1 text-[12px] font-semibold">{text}{children}{hint && <span className="text-[11.5px] font-normal text-mute">{hint}</span>}</label>;
 }
 
-function StepBody({ step, spec, setSpec, options, members, draft, leads, locale, busy, onFinish, onPropose, onApprove, onReject }: {
-  step: Step; spec: Spec; setSpec: (s: Spec) => void; options: Options; members: PersonRef[]; draft: Draft | null; leads: boolean; locale: string; busy: string;
+function StepBody({ hi, step, spec, setSpec, options, members, draft, leads, locale, busy, onFinish, onPropose, onApprove, onReject }: {
+  hi: (name: string) => string; step: Step; spec: Spec; setSpec: (s: Spec) => void; options: Options; members: PersonRef[]; draft: Draft | null; leads: boolean; locale: string; busy: string;
   onFinish: () => void; onPropose: () => void; onApprove: () => void; onReject: (note: string) => void;
 }) {
   const { t } = useT();
@@ -188,10 +198,10 @@ function StepBody({ step, spec, setSpec, options, members, draft, leads, locale,
 
   if (step === "what") return (
     <div className="grid gap-3" data-testid="builder-what">
-      <Label text={t("builder.f.name")}><input data-testid="builder-name" disabled={locked} maxLength={L.name} value={spec.name} onChange={(e) => set({ name: e.target.value })} className={field} /></Label>
-      <Label text={t("builder.f.title")}><input disabled={locked} maxLength={L.title} value={spec.title} onChange={(e) => set({ title: e.target.value })} className={field} /></Label>
-      <Label text={t("builder.f.purpose")} hint={t("builder.f.purpose.hint")}><textarea data-testid="builder-purpose" disabled={locked} rows={2} maxLength={L.purpose} value={spec.purpose} onChange={(e) => set({ purpose: e.target.value })} className={field} /></Label>
-      <Label text={t("builder.f.instructions")} hint={t("builder.f.instructions.hint")}><textarea data-testid="builder-instructions" disabled={locked} rows={7} maxLength={L.instructions} value={spec.instructions} onChange={(e) => set({ instructions: e.target.value })} className={field} /></Label>
+      <Label text={t("builder.f.name")}><input data-testid="builder-name" disabled={locked} maxLength={L.name} value={spec.name} onChange={(e) => set({ name: e.target.value })} className={`${field} ${hi("name")}`} /></Label>
+      <Label text={t("builder.f.title")}><input disabled={locked} maxLength={L.title} value={spec.title} onChange={(e) => set({ title: e.target.value })} className={`${field} ${hi("title")}`} /></Label>
+      <Label text={t("builder.f.purpose")} hint={t("builder.f.purpose.hint")}><textarea data-testid="builder-purpose" disabled={locked} rows={2} maxLength={L.purpose} value={spec.purpose} onChange={(e) => set({ purpose: e.target.value })} className={`${field} ${hi("purpose")}`} /></Label>
+      <Label text={t("builder.f.instructions")} hint={t("builder.f.instructions.hint")}><textarea data-testid="builder-instructions" disabled={locked} rows={7} maxLength={L.instructions} value={spec.instructions} onChange={(e) => set({ instructions: e.target.value })} className={`${field} ${hi("instructions")}`} /></Label>
       <Label text={t("builder.f.role")}>
         <select disabled={locked} value={spec.template_id} onChange={(e) => set({ template_id: e.target.value })} className={field}>
           <option value="">{t("builder.f.role.default")}</option>
