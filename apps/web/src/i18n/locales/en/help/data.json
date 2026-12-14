@@ -604,5 +604,18 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "exploreWhat": {
+    "title": "Explore",
+    "body": "Build a pivot table, compare two segments, follow cohorts or count a funnel by choosing fields from lists. Nothing is written back to your data, and approved metrics can be used as measures.",
+    "example": "Example: sales by region and month, with the top 5 products and the rest as Other."
+  },
+  "exploreEntity": {
+    "title": "Entity",
+    "body": "The thing you count once however many rows it has: a customer, a user or an order owner. Cohorts group entities by the period of their first row; funnels count how many reach each step."
+  },
+  "exploreSaved": {
+    "title": "Saved exploration",
+    "body": "A saved exploration keeps only the choices you made, not the numbers. Opening it runs it again on the data as it is now, so it never shows stale results."
   }
 }

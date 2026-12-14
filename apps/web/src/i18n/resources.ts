@@ -41,6 +41,7 @@ import enMonitoring from '@/i18n/locales/en/monitoring.json';
 import enModelmonitor from '@/i18n/locales/en/modelmonitor.json';
 import enNbservers from '@/i18n/locales/en/nbservers.json';
 import enNav from '@/i18n/locales/en/nav.json';
+import enExplore from '@/i18n/locales/en/explore.json';
 import enReports from '@/i18n/locales/en/reports.json';
 import enRai from '@/i18n/locales/en/rai.json';
 import enRuns from '@/i18n/locales/en/runs.json';
@@ -79,6 +80,7 @@ import esMonitoring from '@/i18n/locales/es/monitoring.json';
 import esModelmonitor from '@/i18n/locales/es/modelmonitor.json';
 import esNbservers from '@/i18n/locales/es/nbservers.json';
 import esNav from '@/i18n/locales/es/nav.json';
+import esExplore from '@/i18n/locales/es/explore.json';
 import esReports from '@/i18n/locales/es/reports.json';
 import esRai from '@/i18n/locales/es/rai.json';
 import esRuns from '@/i18n/locales/es/runs.json';
@@ -104,6 +106,7 @@ export const en = {
   experiments: enExperiments,
   runs: enRuns,
   reports: enReports,
+  explore: enExplore,
   models: enModels,
   llm: enLlm,
   genai: enGenai,
@@ -149,6 +152,7 @@ export const es: Record<Namespace, ResourceKey> = {
   experiments: esExperiments,
   runs: esRuns,
   reports: esReports,
+  explore: esExplore,
   models: esModels,
   llm: esLlm,
   genai: esGenai,

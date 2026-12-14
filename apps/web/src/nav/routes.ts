@@ -26,6 +26,7 @@ import {
   Play,
   Rocket,
   Settings,
+  Table2,
   Workflow,
 } from 'lucide-react';
 import type { en } from '@/i18n/resources';
@@ -182,6 +183,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.labeling', path: `${W}/labeling`, level: 'auto', section: 'data', title: 'app.pageTitles.labeling', crumb: 'labeling', parent: 'workspace.data' },
   { id: 'workspace.labelingProject', path: `${W}/labeling/:projectId`, level: 'auto', section: 'data', title: 'app.pageTitles.labelingProject', crumb: 'labelingProject', parent: 'workspace.labeling' },
   { id: 'workspace.featureStore', path: `${W}/feature-store`, level: 'auto', section: 'data', title: 'app.pageTitles.featureStore', crumb: 'featureStore', parent: 'workspace.data' },
+  { id: 'workspace.explore', path: `${W}/explore`, level: 'auto', section: 'data', title: 'app.pageTitles.explore', crumb: 'explore', parent: 'workspace.data' },
   { id: 'workspace.datasetProfile', path: `${W}/datasets/:dataSourceId/profile`, level: 'auto', section: 'data', title: 'app.pageTitles.dataProfile', crumb: 'profile', parent: 'workspace.dataset' },
 
   { id: 'workspace.imageSource', path: `${W}/image-sources/:sourceId`, level: 'auto', section: 'data', title: 'app.pageTitles.imageSource', crumb: 'imageSource', parent: 'workspace.data' },
@@ -342,7 +344,10 @@ export const MAIN_NAV: readonly NavItemDef[] = [
     icon: Database,
     routeId: 'workspace.data',
     scope: 'either',
-    children: [{ key: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore' }],
+    children: [
+      { key: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore' },
+      { key: 'explore', label: 'explore', icon: Table2, routeId: 'workspace.explore' },
+    ],
   },
   { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project', workspaceRouteId: 'workspace.pipelines' },
   { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },

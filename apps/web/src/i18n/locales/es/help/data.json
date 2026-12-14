@@ -604,5 +604,18 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "exploreWhat": {
+    "title": "Explorar",
+    "body": "Construye una tabla dinámica, compara dos segmentos, sigue cohortes o cuenta un embudo eligiendo campos de listas. No se escribe nada en tus datos y las métricas aprobadas sirven como medidas.",
+    "example": "Ejemplo: ventas por región y mes, con los 5 mejores productos y el resto como Otros."
+  },
+  "exploreEntity": {
+    "title": "Entidad",
+    "body": "Lo que cuentas una sola vez tenga las filas que tenga: un cliente, un usuario o el titular de un pedido. Las cohortes agrupan entidades por el periodo de su primera fila; los embudos cuentan cuántas llegan a cada paso."
+  },
+  "exploreSaved": {
+    "title": "Exploración guardada",
+    "body": "Una exploración guardada conserva solo tus elecciones, no los números. Al abrirla se vuelve a ejecutar con los datos de ahora, así que nunca muestra resultados antiguos."
   }
 }

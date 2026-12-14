@@ -135,6 +135,7 @@
     "metrics": "Metrics",
     "labeling": "Data labeling",
     "labelingProject": "Data labeling",
+    "explore": "Explore",
     "featureStore": "Feature store",
     "trainingJobs": "Training jobs",
     "newTrainingJob": "New training job",
@@ -151,6 +152,7 @@
   },
   "serviceStatus": "Service status",
   "subItems": {
+    "explore": "Explore",
     "featureStore": "Feature store"
   }
 }
