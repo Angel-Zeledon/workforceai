@@ -87,6 +87,8 @@ def test_output_becomes_a_new_dataset_then_versions(env, monkeypatch):
         ctx = _ctx(s, ws, me, output_dataset={"file": "out/clean.csv", "data_source_id": ds_id})
         same = _run(ctx, monkeypatch, _frame(3))["dataset"]
         assert same["status"] == "unchanged" and same["version"] == 1
+    with _session() as s:
+        ctx = _ctx(s, ws, me, output_dataset={"file": "out/clean.csv", "data_source_id": ds_id})
         more = _run(ctx, monkeypatch, _frame(5))["dataset"]
         assert more["status"] == "updated" and more["version"] == 2 and more["data_source_id"] == ds_id
 
