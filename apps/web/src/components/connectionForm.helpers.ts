@@ -33,6 +33,16 @@ export const SSL_MODES = ['', 'require', 'verify'] as const;
  *  'oauth' = an agency app authorized on a client's store. */
 export const SHOPIFY_AUTH_MODES = ['', 'oauth'] as const;
 
+/** How a Google Sheets connection signs in (values of `auth`; '' = anyone with the link). */
+export const SHEETS_AUTH_MODES = ['', 'api_key', 'service_account'] as const;
+export type SheetsAuthMode = 'link' | 'api_key' | 'service_account';
+
+/** The sign-in mode of a Google Sheets connection form (blank = link). */
+export function sheetsAuthMode(values: Record<string, string>): SheetsAuthMode {
+  const a = values.auth ?? '';
+  return a === 'api_key' || a === 'service_account' ? a : 'link';
+}
+
 /** Object storage: the S3 flavour (values of `provider`; '' = AWS). */
 export const OBJECT_PROVIDERS = ['', 'minio', 'r2', 'wasabi', 'other'] as const;
 /** How a bucket path is read (values of `format`; '' = detect from the extension). */
@@ -42,16 +52,26 @@ export const OBJECT_WRITE_MODES = ['', 'true'] as const;
 
 type SelectLabel =
   | `connectionForm.shopifyAuthModes.${'app' | 'oauth'}`
+  | `connectionForm.sheetsAuthModes.${'link' | 'api_key' | 'service_account'}`
   | `connectionForm.sslModes.${'default' | 'require' | 'verify'}`
   | `connectionForm.providers.${'aws' | 'minio' | 'r2' | 'wasabi' | 'other'}`
   | `connectionForm.formats.${'auto' | 'csv' | 'parquet' | 'json' | 'jsonl' | 'excel' | 'delta'}`
   | `connectionForm.writeModes.${'readOnly' | 'write'}`;
 
 /** Values, option label keys (ns `settings`) and help id of a select field. */
-export function selectChoices(key: string): {
-  help: 'data.shopifyAuth' | 'data.sslMode' | 'data.objectProvider' | 'data.objectFormat' | 'data.allowWrite';
+export function selectChoices(key: string, kind?: string): {
+  help: 'data.shopifyAuth' | 'bidata.sheetsAuth' | 'data.sslMode' | 'data.objectProvider' | 'data.objectFormat' | 'data.allowWrite';
   options: { value: string; label: SelectLabel }[];
 } {
+  if (key === 'auth' && kind === 'google_sheets') {
+    return {
+      help: 'bidata.sheetsAuth',
+      options: SHEETS_AUTH_MODES.map((m) => ({
+        value: m,
+        label: `connectionForm.sheetsAuthModes.${m || 'link'}` as const,
+      })),
+    };
+  }
   if (key === 'auth') {
     return {
       help: 'data.shopifyAuth',
@@ -210,6 +230,17 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'since', label: 'since', placeholder: '2026-01-01' },
     { key: 'cancelled_status', label: 'holdedCancelled', placeholder: '5', help: 'data.holdedCancelled' },
   ],
+  google_sheets: [
+    {
+      key: 'spreadsheet',
+      label: 'sheetsSpreadsheet',
+      placeholder: 'https://docs.google.com/spreadsheets/d/...',
+      help: 'bidata.sheetsSpreadsheet',
+    },
+    { key: 'sheet', label: 'sheetsTab', placeholder: 'Sheet1', help: 'bidata.sheetsTab' },
+    { key: 'range', label: 'sheetsRange', placeholder: 'A1:F200', help: 'bidata.sheetsRange' },
+    { key: 'auth', label: 'sheetsAuth', type: 'select' },
+  ],
   http: [
     { key: 'url', label: 'url', placeholder: 'https://api.example.com/items' },
     { key: 'records_path', label: 'recordsPath', placeholder: 'data.items' },
@@ -238,6 +269,7 @@ const KIND_LABELS: Record<string, string> = {
   hubspot: 'HubSpot',
   klaviyo: 'Klaviyo',
   holded: 'Holded',
+  google_sheets: 'Google Sheets',
   http: 'HTTP JSON API',
   csv_upload: 'CSV file (URI)',
 };
@@ -268,8 +300,26 @@ export function useKindLabel(): (kind: string) => string {
 }
 
 /** Kinds that authenticate with a stored secret. */
-export function kindUsesSecret(kind: string): boolean {
+export function kindUsesSecret(kind: string, values?: Record<string, string>): boolean {
+  if (kind === 'google_sheets') return values ? sheetsAuthMode(values) !== 'link' : true;
   return kind !== 'http' && kind !== 'csv_upload';
+}
+
+/** A secret the form cannot save without: Google Sheets with an API key or a service account.
+ *  (Link sharing needs none; the other kinds keep their own rules.) */
+export function secretIsRequired(kind: string, values: Record<string, string>): boolean {
+  return kind === 'google_sheets' && sheetsAuthMode(values) !== 'link';
+}
+
+/** The service account e-mail inside a pasted Google JSON key, so the person knows who to share
+ *  the sheet with. Never returns anything else from the key. */
+export function serviceAccountEmail(json: string): string | undefined {
+  try {
+    const email = (JSON.parse(json) as { client_email?: unknown }).client_email;
+    return typeof email === 'string' && /^[^\s@]+@[^\s@]+$/.test(email) ? email : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** BigQuery's secret is a service-account JSON key and is optional: without
@@ -279,7 +329,12 @@ export function secretIsOptional(kind: string): boolean {
 }
 
 /** Catalogue key (ns `settings`) of the credential field label. */
-export function secretLabel(kind: string) {
+export function secretLabel(kind: string, values?: Record<string, string>) {
+  if (kind === 'google_sheets') {
+    return sheetsAuthMode(values ?? {}) === 'service_account'
+      ? ('connectionForm.secretLabels.sheetsServiceAccount' as const)
+      : ('connectionForm.secretLabels.sheetsApiKey' as const);
+  }
   if (kind === 'shopify') return 'connectionForm.secretLabels.shopify' as const;
   if (kind === 'woocommerce') return 'connectionForm.secretLabels.woocommerce' as const;
   if (kind === 'hubspot') return 'connectionForm.secretLabels.hubspot' as const;
@@ -295,7 +350,8 @@ export function secretLabel(kind: string) {
 }
 
 /** Catalogue key of the "how to get the key" hint of a store or CRM connector. */
-export function storeKeyHint(kind: string) {
+export function storeKeyHint(kind: string, values?: Record<string, string>) {
+  if (kind === 'google_sheets') return `connectionForm.sheetsHints.${sheetsAuthMode(values ?? {})}` as const;
   return isStoreKind(kind) ? (`connectionForm.storeHints.${kind}` as const) : undefined;
 }
 
@@ -318,7 +374,8 @@ export function readOnlyLoginHint(kind: string) {
 }
 
 /** Secret `kind` stored for a new credential of this connector. */
-export function secretKindFor(kind: string): string {
+export function secretKindFor(kind: string, values?: Record<string, string>): string {
+  if (kind === 'google_sheets') return sheetsAuthMode(values ?? {}) === 'service_account' ? 'opaque' : 'api_key';
   if (isStoreKind(kind)) return 'api_key';
   if (['huggingface', 'wandb', 'comet', 'databricks'].includes(kind)) return 'api_key';
   return kind === 'bigquery' || kind === 's3' || kind === 'gcs' || kind === 'azure_blob'
@@ -352,6 +409,7 @@ const REQUIRED_KEYS: Record<string, string[]> = {
   azure_blob: ['account', 'bucket'],
   shopify: ['shop'],
   woocommerce: ['site_url'],
+  google_sheets: ['spreadsheet'],
   http: ['url'],
   csv_upload: ['path'],
 };

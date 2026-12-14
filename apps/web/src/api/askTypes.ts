@@ -36,6 +36,8 @@ export interface AskSchema {
   llm_available: boolean;
   /** Approved metric definitions of this data source (the plan may use them). */
   metrics?: AskMetricRef[];
+  /** Semantic models that read this data source (ask through one of them to use governed measures). */
+  semantic_models?: Array<{ id: string; name: string }>;
 }
 
 export interface AskMetricRef {

@@ -2748,7 +2748,22 @@
     "catalog_term_exists": "A glossary term with this name already exists.",
     "catalog_term_not_found": "That glossary term no longer exists.",
     "catalog_term_link_invalid": "A term can define a column, a dataset or a metric.",
-    "catalog_term_link_limit": "A term can define at most {{limit}} items."
+    "catalog_term_link_limit": "A term can define at most {{limit}} items.",
+    "dashboard_calc_unknown_column": "The calculation \"{{calc}}\" names the column \"{{column}}\", which this panel does not have. Use the column slug (lower case, underscores) of a numeric column of the panel.",
+    "dashboard_calc_invalid": "This calculation cannot be computed. Check the formula.",
+    "dashboard_drill_target_invalid": "Panel {{panel}} opens a dashboard that does not exist in this workspace. Pick another one.",
+    "dashboard_rows_unsupported": "This panel has no source rows to show. Only panels over a data source (metric or query) can open their rows.",
+    "dashboard_panel_not_found": "We could not find that panel in the dashboard.",
+    "dashboard_map_not_found": "That map is not available. Choose world or us.",
+    "dashboard_template_limit_reached": "This workspace already has {{used}} of the {{cap}} dashboard templates it may keep. Delete one you no longer use.",
+    "dashboard_template_name_taken": "A template with this name already exists. Choose another name.",
+    "dashboard_template_not_found": "We could not find that template.",
+    "dashboard_template_mapping_invalid": "Choose a column of the data for \"{{slot}}\" (it must be an existing column of the right type).",
+    "dashboard_template_one_source": "A template can only be made from a dashboard that reads one data source.",
+    "dashboard_export_limit_reached": "This workspace already exported {{used}} of the {{cap}} dashboards it may export per day. Try again tomorrow.",
+    "dashboard_export_busy": "Other exports are running. Try again in a few seconds.",
+    "dashboard_export_failed": "The export could not be drawn. Remove some panels and try again.",
+    "comment_anchor_invalid": "A comment can only point at a panel of a dashboard."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

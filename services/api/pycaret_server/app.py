@@ -168,6 +168,7 @@ from pycaret_server.scheduler import (
     schedule_notebook_reaper,
     schedule_scale_sweep,
     schedule_demo_purge,
+    schedule_freshness_check,
     schedule_genai_maintenance,
     schedule_genai_online,
     schedule_cost_accrual,
@@ -387,6 +388,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("audit retention scheduling failed")
+    try:
+        schedule_freshness_check()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("freshness check scheduling failed")
     try:
         schedule_share_purge()
     except Exception:  # noqa: BLE001
@@ -868,7 +875,9 @@ def create_app() -> FastAPI:
     app.include_router(bi_security_api.public_router, prefix="/api/v1")
     # Dashboards: panels over governed metrics, public read-only snapshot links (/s/d/<token>).
     from pycaret_server.api import dashboards as dashboards_api
+    from pycaret_server.api import dashboards_depth as dashboards_depth_api
 
+    app.include_router(dashboards_depth_api.router, prefix="/api/v1")
     app.include_router(dashboards_api.router, prefix="/api/v1")
     app.include_router(dashboards_api.pages_router)
     # SQL editor: read-only queries, visual builder, saved queries with parameters.

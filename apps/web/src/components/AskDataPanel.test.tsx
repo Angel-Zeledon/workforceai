@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { AskSchema, AskTurn } from '@/api/askTypes';
 import { AskDataPanel } from './AskDataPanel';
 
@@ -288,5 +289,35 @@ describe('<AskDataPanel> loading failure', () => {
     renderPanel();
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
+  });
+});
+
+describe('<AskDataPanel> through a semantic model', () => {
+  function renderRouted() {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/workspaces/w1/datasets/ds-1']}>
+          <Routes>
+            <Route path="/workspaces/:wsId/datasets/:id" element={<AskDataPanel dataSourceId="ds-1" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('links to the semantic models that read the data source', async () => {
+    schemaMock.mockResolvedValue({ ...SCHEMA, semantic_models: [{ id: 'sm1', name: 'Sales model' }] });
+    renderRouted();
+    const box = await screen.findByTestId('ask-through-model');
+    expect(within(box).getByText('Ask through a semantic model:')).toBeInTheDocument();
+    expect(within(box).getByRole('link', { name: 'Sales model' })).toHaveAttribute('href', '/workspaces/w1/semantic-models?model=sm1');
+  });
+
+  it('shows nothing extra when no model reads it', async () => {
+    schemaMock.mockResolvedValue({ ...SCHEMA, semantic_models: [] });
+    renderRouted();
+    await screen.findByLabelText('Your question about this data');
+    expect(screen.queryByTestId('ask-through-model')).not.toBeInTheDocument();
   });
 });

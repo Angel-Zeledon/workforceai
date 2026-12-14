@@ -265,7 +265,7 @@ export function FilterList({
   help: HelpId;
   list: FilterState[];
   onChange: (next: FilterState[]) => void;
-  schema: PivotSchema;
+  schema: Pick<PivotSchema, 'columns' | 'operators'>;
   max: number;
 }) {
   const { t } = useTranslation('explore');

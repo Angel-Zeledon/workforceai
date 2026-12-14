@@ -87,7 +87,8 @@
     },
     "data_source": {
       "changed": "Dataset columns changed",
-      "refresh_failed": "Dataset refresh failed"
+      "refresh_failed": "Dataset refresh failed",
+      "stale": "Dataset is out of date"
     },
     "data_validation": {
       "failed": "Data check failed",

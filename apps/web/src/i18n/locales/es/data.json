@@ -720,6 +720,18 @@
       "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
       "upload_not_refreshable": "Archivo subido.",
       "customers_orders_missing": "Ya no existen los pedidos con los que se hace esta tabla."
+    },
+    "freshness": {
+      "label": "Límite de frescura (horas, opcional)",
+      "placeholder": "Sin límite",
+      "hint": "Cuántas horas puede pasar una copia sin una actualización correcta antes de marcarse como Obsoleta. Vacío significa sin límite; de 1 a 8760.",
+      "invalid": "Escribe un número entero de horas entre 1 y 8760, o déjalo vacío.",
+      "line": "Última actualización {{when}} (hace {{age}} h), límite {{limit}} h",
+      "lineNoLimit": "Última actualización {{when}} (hace {{age}} h), sin límite fijado",
+      "neverRefreshed": "Aún no se ha actualizado",
+      "stale": "Obsoleto",
+      "failed": "Falló la última actualización ({{code}})",
+      "notifies": "Una actualización fallida o una fuente obsoleta avisa al propietario: en la bandeja de entrada, por e-mail y con los eventos de webhook data_source.refresh_failed y data_source.stale."
     }
   },
   "customers": {
@@ -1061,7 +1073,8 @@
       "usingNoApprover": "Usando la definición: {{name}} (v{{version}})",
       "adhoc": "No se usó ninguna definición aprobada: esta cifra se calculó directamente con las columnas. Compruébala antes de compartirla.",
       "adhocMissed": "Existe una definición para esta palabra pero la respuesta no la usó, así que esta cifra se calculó de forma ad hoc. Vuelve a preguntar o compruébala antes de compartirla."
-    }
+    },
+    "throughModel": "Preguntar a través de un modelo semántico:"
   },
   "prepare": {
     "loading": "Cargando…",

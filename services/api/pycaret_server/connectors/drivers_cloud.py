@@ -26,7 +26,6 @@ def build() -> dict[str, Any]:
         CloudSqlPostgresDriver,
         CloudSqlSqlServerDriver,
         FirestoreDriver,
-        GoogleSheetsDriver,
         SpannerDriver,
     )
 
@@ -47,5 +46,5 @@ def build() -> dict[str, Any]:
         "spanner": SpannerDriver(),
         "firestore": FirestoreDriver(),
         "bigtable": BigtableDriver(),
-        "google_sheets": GoogleSheetsDriver(),
+        # google_sheets: the datasources driver (w2-bi-depth: link / API key / service account) is canonical.
     }

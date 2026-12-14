@@ -72,7 +72,7 @@ export function CommentsPanel({ target, targetId, projectId, workspaceId, classN
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
 
-  const workspaceLevel = target === 'registered_model' || target === 'deployment';
+  const workspaceLevel = target === 'registered_model' || target === 'deployment' || target === 'dashboard';
   const wsAccess = useWorkspaceAccess(workspaceLevel ? workspaceId : null);
   const canComment = workspaceLevel ? wsAccess.canWrite : access.data?.can_edit === true;
   const items = comments.data?.items ?? [];

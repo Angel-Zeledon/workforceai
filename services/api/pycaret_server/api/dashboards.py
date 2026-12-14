@@ -56,8 +56,11 @@ class DashboardBody(BaseModel):
             '"panels": [{"id": "net", "kind": "kpi", "title": "Net sales", "data_source_id": "<id>", "metric": "net-sales"}, '
             '{"id": "by-month", "kind": "line", "title": "By month", "data_source_id": "<id>", "metric": "net-sales", '
             '"group_by": {"column": "created_at", "part": "month"}}, {"id": "note", "kind": "text", "text": "Plain text"}]}. '
-            "Kinds: kpi, table, bar, line, pie, text. A data panel has a metric (an approved metric slug) or a plan "
-            "(an Ask-your-data query plan). At most 24 panels and 6 filters."
+            "Kinds: kpi, table, bar, line, pie, text, scatter, area, stacked_bar, stacked_area, combo, heatmap, funnel, gauge, "
+            "map, retention. A data panel has a metric (an approved metric slug), a plan (an Ask-your-data query plan), "
+            "a saved query, a semantic model request ({semantic: {model_id, request}}) or a pivot (pivot_id, or data_source_id "
+            "with pivot_spec). Optional: theme, calculations (per-dashboard formulas), per panel format (conditional rules), "
+            "calc, on_click, drill, stale_after_hours, mobile. At most 24 panels and 6 filters."
         )
     )
     note: str | None = Field(default=None, max_length=300)
@@ -204,6 +207,8 @@ def _render(db: Session, user: Any, d: Dashboard, version: int | None, filters: 
         "title": spec["title"],
         "description": spec.get("description"),
         "filter_defs": spec["filters"],
+        "theme": spec.get("theme"),
+        "calculations": spec.get("calculations", []),
         **out,
     }
 
@@ -379,7 +384,7 @@ def render_dashboard(
     db: Annotated[Session, Depends(get_db)],
     filters: Annotated[
         str | None,
-        Query(description='JSON: {"date": {"from": "2026-01-01", "to": "2026-03-31"} | {"last_days": 30}, "values": {"<filter id>": ["a", "b"]}}'),
+        Query(description='JSON: {"date": {"from": "2026-01-01", "to": "2026-03-31"} | {"last_days": 30}, "values": {"<filter id>": ["a", "b"]}, "cross": {"<column>": {"values": ["x"], "from": "<panel id>"}}}'),
     ] = None,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> dict[str, Any]:

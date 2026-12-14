@@ -7,6 +7,7 @@ Routes:
   GET/POST  /runs/{run_id}/comments
   GET/POST  /registered-models/{model_id}/comments   (workspace-level: no project)
   GET/POST  /deployments/{deployment_id}/comments    (workspace-level: no project)
+  GET/POST  /dashboards/{dashboard_id}/comments      (workspace-level; ``anchor`` points at a panel: annotations)
   PATCH     /comments/{comment_id}               author only
   DELETE    /comments/{comment_id}               author or workspace admin
 
@@ -46,6 +47,7 @@ from pycaret_server.api.project_members import mention_handles
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
     Comment,
+    Dashboard,
     Deployment,
     Experiment,
     PipelineSpec,
@@ -60,8 +62,10 @@ from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["comments"])
 
-TargetType = Literal["experiment", "pipeline_spec", "run", "registered_model", "deployment"]
-WORKSPACE_TARGETS = ("registered_model", "deployment")
+TargetType = Literal["experiment", "pipeline_spec", "run", "registered_model", "deployment", "dashboard"]
+WORKSPACE_TARGETS = ("registered_model", "deployment", "dashboard")
+#: A dashboard comment may point at a panel (``panel:<id>``) and at a spot on its axis (``panel:<id>@2026-03``).
+_ANCHOR_RE = re.compile(r"panel:[a-z0-9][a-z0-9_-]{0,31}(@[^\x00-\x1f]{1,40})?")
 
 # Posting is a write on the project, like any other: viewers read the thread.
 COMMENT_MIN_ROLE = "editor"
@@ -74,6 +78,11 @@ _MENTION_RE = re.compile(r"(?<![\w@.])@([A-Za-z0-9][\w.+-]*(?:@[\w-]+(?:\.[\w-]+
 
 class CommentWrite(BaseModel):
     body: str = Field(min_length=1, max_length=MAX_BODY_CHARS)
+    anchor: str | None = Field(
+        default=None,
+        max_length=96,
+        description="Dashboard comments only: ``panel:<panel id>`` or ``panel:<panel id>@<x label>`` (an annotation).",
+    )
 
 
 class CommentAuthor(BaseModel):
@@ -96,6 +105,7 @@ class CommentRead(BaseModel):
     target_id: str
     author: CommentAuthor | None
     body: str
+    anchor: str | None = None
     mentions: list[CommentMention]
     created_at: datetime
     edited_at: datetime | None
@@ -235,6 +245,7 @@ def _serialise(db: Session, rows: list[Comment], user: Any, project: Project | S
                     else None
                 ),
                 body=r.body,
+                anchor=r.anchor,
                 mentions=[
                     CommentMention(
                         user_id=uid,
@@ -261,8 +272,11 @@ def _list(
     target_id: str,
     limit: int,
     offset: int,
+    anchor: str | None = None,
 ) -> CommentList:
-    where = (Comment.target_type == target_type, Comment.target_id == target_id)
+    where: tuple[Any, ...] = (Comment.target_type == target_type, Comment.target_id == target_id)
+    if anchor is not None:
+        where = (*where, Comment.anchor == anchor)
     total = db.scalar(select(func.count()).select_from(Comment).where(*where)) or 0
     rows = db.scalars(
         select(Comment)
@@ -275,9 +289,16 @@ def _list(
 
 
 def _create(
-    db: Session, user: Any, project: Project | Scope, target_type: str, target_id: str, body: str
+    db: Session, user: Any, project: Project | Scope, target_type: str, target_id: str, body: str,
+    anchor: str | None = None,
 ) -> CommentRead:
     text = _clean_body(body)
+    if anchor is not None and (target_type != "dashboard" or not _ANCHOR_RE.fullmatch(anchor)):
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "comment_anchor_invalid",
+            "a comment can only point at a panel of a dashboard (panel:<id>)",
+        )
     scope = project if isinstance(project, Scope) else Scope(project.workspace_id, project)
     row = Comment(
         project_id=scope.project_id,
@@ -286,6 +307,7 @@ def _create(
         target_id=target_id,
         author_id=user.id,
         body=text,
+        anchor=anchor,
         mentions=resolve_mentions(db, project, text),
     )
     db.add(row)
@@ -481,6 +503,35 @@ def create_deployment_comment(
 ) -> CommentRead:
     d = _workspace_target(db, user, Deployment, deployment_id, "deployment_not_found", "deployment not found", write=True)
     return _create(db, user, Scope(d.workspace_id), "deployment", d.id, payload.body)
+
+
+@router.get("/dashboards/{dashboard_id}/comments", response_model=CommentList)
+def list_dashboard_comments(
+    dashboard_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    limit: Limit = 100,
+    offset: Offset = 0,
+    anchor: Annotated[str | None, Query(max_length=96, description="Only the comments of one panel.")] = None,
+) -> CommentList:
+    d = _workspace_target(db, user, Dashboard, dashboard_id, "dashboard_not_found", "dashboard not found")
+    return _list(db, user, Scope(d.workspace_id), "dashboard", d.id, limit, offset, anchor)
+
+
+@router.post(
+    "/dashboards/{dashboard_id}/comments",
+    response_model=CommentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_dashboard_comment(
+    dashboard_id: str,
+    payload: CommentWrite,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> CommentRead:
+    """Notes on a dashboard or on one of its panels; ``anchor`` ``panel:<id>[@<x label>]`` makes an annotation."""
+    d = _workspace_target(db, user, Dashboard, dashboard_id, "dashboard_not_found", "dashboard not found", write=True)
+    return _create(db, user, Scope(d.workspace_id), "dashboard", d.id, payload.body, payload.anchor)
 
 
 def _workspace_target(db: Session, user: Any, model: Any, ident: str, code: str, message: str, *, write: bool = False) -> Any:

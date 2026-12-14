@@ -292,6 +292,8 @@ SQL_SOURCE_KINDS = frozenset(
         "hubspot",
         "klaviyo",
         "holded",
+        # A Google Sheet is read with the person's own sharing or service account.
+        "google_sheets",
     }
 )
 # w1-connectors: every connector of the gallery that reads customer data with the workspace's own

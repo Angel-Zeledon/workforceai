@@ -2406,51 +2406,20 @@
    "group": "google",
    "also_in": [],
    "badge": "GSH",
-   "package": "google-auth",
-   "extra": "sheets",
-   "license": "Apache-2.0",
+   "package": null,
+   "extra": null,
+   "license": "",
    "dialect": null,
-   "fields": [
-    {
-     "key": "spreadsheet",
-     "type": "text",
-     "required": true,
-     "placeholder": "https://docs.google.com/spreadsheets/d/..."
-    }
-   ],
-   "options": [
-    {
-     "key": "cell_range",
-     "type": "text",
-     "required": false,
-     "placeholder": "A1:F500"
-    },
-    {
-     "key": "header_row",
-     "type": "number",
-     "required": false,
-     "placeholder": "1"
-    },
-    {
-     "key": "value_render",
-     "type": "select",
-     "required": false,
-     "options": [
-      "formatted",
-      "unformatted"
-     ],
-     "advanced": true
-    }
-   ],
-   "secret": "service_account",
-   "secret_optional": false,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": true,
    "capabilities": [
-    "browse",
-    "describe"
+    "browse"
    ],
    "docs": "google",
-   "note": "Share the spreadsheet with the service account's e-mail address (viewer is enough).",
-   "legacy_form": false,
+   "note": "A sheet shared by link needs no key; otherwise an API key or a service account.",
+   "legacy_form": true,
    "upload_format": null
   },
   {

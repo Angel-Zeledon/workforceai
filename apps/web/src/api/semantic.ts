@@ -137,6 +137,32 @@ export interface SemanticVocabulary {
   caps: Record<string, number>;
 }
 
+/** A measure filter: the Ask-your-data grammar (`column`, `op`, optional `value`; date columns may carry a `part`). */
+export interface SemanticFilter {
+  column: string;
+  op: string;
+  value?: unknown;
+  part?: string;
+}
+
+export interface SemanticAskSchema {
+  entities: Array<{ key: string; label: string; columns: Array<{ name: string; role: SemanticRole; label: string | null }> }>;
+  measures: Array<{ key: string; label: string; unit: SemanticUnit; description: string | null; formula: string | null }>;
+  hierarchies: Array<{ key: string; label: string; levels: string[] }>;
+  llm_available: boolean;
+  max_question_chars: number;
+}
+
+/** The answer to a question: `request` is advisory (nothing is saved); `error_code` is set when it could not be answered. */
+export interface SemanticAskAnswer {
+  question: string;
+  request: SemanticQuery | null;
+  result: SemanticResult | null;
+  summary: string | null;
+  error_code: null | 'ask_unanswerable';
+  model: string | null;
+}
+
 const base = (ws: string) => `/workspaces/${ws}/semantic-models`;
 
 export const semanticApi = {
@@ -155,6 +181,9 @@ export const semanticApi = {
     api.post<{ spec: SemanticSpec }>(`${base(ws)}/validate`, { spec }).then((r) => r.data),
   query: (ws: string, id: string, request: SemanticQuery, version?: number) =>
     api.post<SemanticResult>(`${base(ws)}/${id}/query`, { request, version }).then((r) => r.data),
+  askSchema: (ws: string, id: string) => api.get<SemanticAskSchema>(`${base(ws)}/${id}/ask/schema`).then((r) => r.data),
+  ask: (ws: string, id: string, question: string) =>
+    api.post<SemanticAskAnswer>(`/llm/workspaces/${ws}/semantic-models/${id}/ask`, { question }).then((r) => r.data),
   importMetrics: (ws: string, id: string) =>
     api.post<{ added: number; model: SemanticModel }>(`${base(ws)}/${id}/import-metrics`).then((r) => r.data),
 };

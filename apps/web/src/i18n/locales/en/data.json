@@ -720,6 +720,18 @@
       "link_not_stored": "The link of this data source is no longer stored. Add it again from the link.",
       "upload_not_refreshable": "Uploaded file.",
       "customers_orders_missing": "The orders this table is made from no longer exist."
+    },
+    "freshness": {
+      "label": "Freshness limit (hours, optional)",
+      "placeholder": "No limit",
+      "hint": "How many hours a copy may go without a good refresh before it is marked Stale. Empty means no limit; 1 to 8760.",
+      "invalid": "Enter a whole number of hours from 1 to 8760, or leave it empty.",
+      "line": "Last refreshed {{when}} ({{age}} h ago), limit {{limit}} h",
+      "lineNoLimit": "Last refreshed {{when}} ({{age}} h ago), no limit set",
+      "neverRefreshed": "Never refreshed yet",
+      "stale": "Stale",
+      "failed": "Last refresh failed ({{code}})",
+      "notifies": "A failed refresh or a stale source notifies the owner: in the inbox, by e-mail and with the data_source.refresh_failed and data_source.stale webhook events."
     }
   },
   "customers": {
@@ -1061,7 +1073,8 @@
       "usingNoApprover": "Using definition: {{name}} (v{{version}})",
       "adhoc": "No approved definition was used: this number was computed directly from the columns. Check it before you share it.",
       "adhocMissed": "A definition exists for this word but the answer did not use it, so this number was computed ad hoc. Ask again or check it before you share it."
-    }
+    },
+    "throughModel": "Ask through a semantic model:"
   },
   "prepare": {
     "loading": "Loading…",

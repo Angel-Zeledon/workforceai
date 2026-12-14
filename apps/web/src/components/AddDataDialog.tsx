@@ -33,7 +33,13 @@ import {
   missingSpecFields,
   useConnectorCatalog,
 } from './connectors/connectors.helpers';
-import { buildConnectionConfig, secretKindFor } from './connectionForm.helpers';
+import {
+  buildConnectionConfig,
+  kindUsesSecret,
+  missingRequiredFields,
+  secretIsRequired,
+  secretKindFor,
+} from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
   extensionFormat,
@@ -522,8 +528,8 @@ const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload',
   'wandb',
   'comet',
 ]);
-/** Only for the older kinds list (when the catalogue endpoint is unavailable): kinds without SQL. */
-const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded', 's3', 'gcs', 'azure_blob']);
+/** Kinds whose driver accepts a free-form SQL query. */
+const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded', 'google_sheets', 's3', 'gcs', 'azure_blob']);
 
 function DatabasePanel({
   workspaceId,
@@ -597,11 +603,12 @@ function DatabasePanel({
       let createdConnection: string | null = null;
       try {
         let sid = secretId;
-        if (!sid && newPassword) {
+        const usesSecret = kindUsesSecret(kind, values);
+        if (!sid && newPassword && usesSecret) {
           const secret = await secretsApi.create(workspaceId, {
             name: `${connName.trim()}-credentials`,
             value: newPassword,
-            kind: secretKindFor(kind),
+            kind: secretKindFor(kind, values),
           });
           createdSecret = secret.id;
           sid = secret.id;
@@ -617,7 +624,7 @@ function DatabasePanel({
                   spec && !spec.legacy_form
                     ? buildSpecConfig(spec, values)
                     : buildConnectionConfig(kind, values),
-                secret_id: sid || undefined,
+                secret_id: usesSecret ? sid || undefined : undefined,
               });
         createdConnection = created.id;
         const result = await connectionsApi.test(workspaceId, created.id);
@@ -698,9 +705,15 @@ function DatabasePanel({
 
   const fileMissing = !!spec && spec.fields.some((f) => f.key === FILE_FIELD) && !databaseFile;
   const missingFields = spec && !spec.legacy_form ? missingSpecFields(spec, values) : [];
+  // Google Sheets cannot be tested without its link, and not without a key unless it is shared by link.
+  const formReady =
+    kind !== 'google_sheets' ||
+    (missingRequiredFields(kind, values).length === 0 &&
+      !(secretIsRequired(kind, values) && !secretId && !newPassword.trim()));
   const canTest = creating
     ? !!connName.trim() &&
       !!kind &&
+      formReady &&
       !fileMissing &&
       missingFields.filter((k) => k !== FILE_FIELD).length === 0
     : !!selected;

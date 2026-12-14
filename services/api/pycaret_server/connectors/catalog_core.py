@@ -63,4 +63,9 @@ SPECS: tuple[ConnectorSpec, ...] = (
                   legacy_form=True),
     ConnectorSpec("holded", "Holded", "apis", "HLD", secret="token", docs="apis",
                   legacy_form=True),
+    # INT22c: one Google Sheets kind. The driver is ``datasources.gsheets_driver`` (w2-bi-depth: shared
+    # link, API key or service account, no client library); the form is the hand-written one.
+    ConnectorSpec("google_sheets", "Google Sheets", "google", "GSH", capabilities=_BROWSE,
+                  secret="token", secret_optional=True, docs="google", legacy_form=True,
+                  note="A sheet shared by link needs no key; otherwise an API key or a service account."),
 )

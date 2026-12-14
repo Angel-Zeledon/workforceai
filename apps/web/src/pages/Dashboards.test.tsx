@@ -31,6 +31,14 @@ vi.mock('@/api/endpoints', async (orig) => ({
   },
   dataSourcesApi: { list: vi.fn().mockResolvedValue([]) },
 }));
+vi.mock('@/api/dashboardsDepth', async (orig) => ({
+  ...(await orig<typeof import('@/api/dashboardsDepth')>()),
+  dashboardsDepthApi: {
+    schema: vi.fn().mockRejectedValue(new Error('offline')),
+    comments: { list: vi.fn().mockResolvedValue({ items: [], total: 0 }) },
+    templates: { list: vi.fn().mockResolvedValue({ items: [], max_templates: 10 }) },
+  },
+}));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
   useWorkspaceAccess: () => ({ canWrite: m.canWrite, isAdmin: false }),
 }));

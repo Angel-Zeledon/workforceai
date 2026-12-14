@@ -224,7 +224,12 @@ def validate(db: Session, user: Any, workspace_id: str, raw: Any) -> dict[str, A
     return specmod.normalise_spec(raw, schemas, catalogs_for(db, workspace_id, ds_ids))
 
 
-def run_query(db: Session, user: Any, m: SemanticModel, request_body: Any, number: int | None = None) -> dict[str, Any]:
+def run_query(
+    db: Session, user: Any, m: SemanticModel, request_body: Any, number: int | None = None, *, hold_slot: bool = True
+) -> dict[str, Any]:
+    """Run a query. ``hold_slot=False`` when the caller already holds the Ask concurrency slot (a dashboard render)."""
+    from contextlib import nullcontext
+
     from pycaret_server.api.ask_data import _data_source, _prepare, _slot
 
     v = version(db, m, number)
@@ -250,7 +255,7 @@ def run_query(db: Session, user: Any, m: SemanticModel, request_body: Any, numbe
         kinds = {c.name: c.kind for c in prepared.columns}
         return prepared.df, kinds, prepared.truncated
 
-    with _slot():
+    with _slot() if hold_slot else nullcontext():
         return qmod.resolve_query(
             spec, request_body, loader, catalogs=catalogs,
             max_touched=min(touched, s.semantic_max_join_rows), time_limit_s=s.semantic_time_limit_seconds,

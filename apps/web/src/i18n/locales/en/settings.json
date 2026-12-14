@@ -151,7 +151,11 @@
       "writePrefix": "Allowed folder for writing (optional)",
       "clusterId": "Databricks cluster ID (optional)",
       "klaviyoMetric": "Metric to read as events (optional)",
-      "holdedCancelled": "Cancelled status values (optional)"
+      "holdedCancelled": "Cancelled status values (optional)",
+      "sheetsSpreadsheet": "Spreadsheet (link or id)",
+      "sheetsTab": "Sheet tab (optional)",
+      "sheetsRange": "Range (optional, for example A1:F200)",
+      "sheetsAuth": "How mlflow reads the sheet"
     },
     "secretLabels": {
       "shopify": "App client ID:client secret (or an existing Admin API token)",
@@ -162,7 +166,9 @@
       "databricks": "Personal access token",
       "spark": "Access token (optional)",
       "klaviyo": "Private API key (pk_...)",
-      "holded": "Holded API key"
+      "holded": "Holded API key",
+      "sheetsApiKey": "Google API key (restricted to the Sheets API)",
+      "sheetsServiceAccount": "Service account JSON key"
     },
     "storeHints": {
       "shopify": "In the Shopify Dev Dashboard create an app with read access to orders (and all orders), customers and products, install it on the store, and paste its client ID, a colon, then its client secret. A token from an app created in the admin before 2026 also works. For a client's store, choose 'A client's store' and then press Authorize in Shopify.",
@@ -207,7 +213,20 @@
       "readOnly": "Read only",
       "write": "Allow writing results and exports"
     },
-    "sparkLead": "Connects over Spark Connect, so large tables are read in pieces."
+    "sparkLead": "Connects over Spark Connect, so large tables are read in pieces.",
+    "sheetsAuthModes": {
+      "link": "Anyone with the link can view (no key)",
+      "api_key": "Google API key",
+      "service_account": "Service account (private sheet)"
+    },
+    "sheetsHints": {
+      "link": "In Google Sheets press Share, set General access to \"Anyone with the link\" as Viewer, and paste the link above. Nothing else of your Google account is reachable. Choose the tab and the range only if you want a part of the sheet; the first row must hold the column names.",
+      "api_key": "In Google Cloud Console enable the Google Sheets API, create an API key and restrict it to that API. The sheet must still be shared as \"Anyone with the link\" (Viewer). Paste the key below; it is stored encrypted and never shown again.",
+      "service_account": "In Google Cloud Console create a service account, add a JSON key and paste it below. Then open the sheet, press Share and add the service account e-mail as Viewer. The key can only read spreadsheets; the sheet stays private."
+    },
+    "sheetsShareWith": "Share the sheet with {{email}} as Viewer, then test the connection.",
+    "sheetsKeyNoEmail": "This does not look like a Google service account key (it has no client_email).",
+    "secretRequiredHint": "A key is required for this sign-in mode."
   },
   "secrets": {
     "title": "Secrets",
@@ -419,7 +438,9 @@
       "deployTargets": "Deploy targets",
       "targetDeployments": "Models on deploy targets",
       "glossaryTerms": "Glossary terms",
-      "catalogLlmToday": "Catalog suggestions today"
+      "catalogLlmToday": "Catalog suggestions today",
+      "dashboardTemplates": "Dashboard templates",
+      "dashboardExports": "Dashboard exports today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -1709,7 +1730,70 @@
     "run": "Run",
     "rowCount": "Rows: {{count}}",
     "truncated": "showing the first rows",
-    "usedMetrics": "Governed metrics used: {{list}}"
+    "usedMetrics": "Governed metrics used: {{list}}",
+    "chart": "Chart",
+    "noChart": "This result has no chart: a chart needs one date or one category to group by. The table shows everything.",
+    "currency": "Currency",
+    "decimals": "Decimals",
+    "measureFilters": "Count only rows where",
+    "keptFilters": "{{count}} filter(s) on date parts are kept as they are.",
+    "filtersNeedSource": "Choose a table with a data source to add filters.",
+    "columns": {
+      "title": "Columns of {{entity}}",
+      "count": "Columns: {{count}}",
+      "auto": "all columns, default roles",
+      "pickSource": "Choose a data source first to see its columns.",
+      "autoHint": "Without a list every column is used with a default role: numbers are measures, dates are dates, the rest are dimensions.",
+      "customize": "Set column roles",
+      "misfit": "These columns no longer fit their role: {{list}}. A measure must be numeric and a date must be a date column.",
+      "role": "Role",
+      "hidden": "Hidden",
+      "roleOf": "Role of {{name}}",
+      "labelOf": "Label of {{name}}",
+      "hiddenOf": "Hide {{name}}",
+      "removeOf": "Remove {{name}}",
+      "add": "Add a column",
+      "roles": {
+        "dimension": "Dimension",
+        "measure": "Measure",
+        "date": "Date",
+        "key": "Key"
+      },
+      "kinds": {
+        "numeric": "number",
+        "categorical": "text",
+        "boolean": "yes/no",
+        "datetime": "date"
+      }
+    },
+    "ask": {
+      "title": "Ask in words",
+      "unavailable": "No AI model is set up for this workspace, so questions in words are off. Use the preview below: pick measures and a grouping, then run it.",
+      "hint": "Write a question about the measures and columns of this model. The AI model only proposes a request; you see it before anything is used, and nothing is saved.",
+      "question": "Your question",
+      "placeholder": "For example: revenue by month this year",
+      "asking": "Asking...",
+      "send": "Ask",
+      "vocabulary": "What can I ask about?",
+      "vocabMeasures": "Measures: {{list}}",
+      "vocabColumns": "Columns: {{list}}",
+      "unanswerable": "This model cannot answer that question.",
+      "request": "The proposed request",
+      "openBuilder": "Open in the builder",
+      "advisory": "This is a proposal. Opening it in the builder only fills the preview; you decide whether to run it.",
+      "loaded": "The builder was filled from a question. Check it and run it.",
+      "extras": "Also from the question: {{dims}} more grouping(s), {{filters}} filter(s), {{order}} sort(s).",
+      "clearExtras": "Remove these",
+      "words": {
+        "measures": "Measures",
+        "groupBy": "Grouped by",
+        "filters": "Filters",
+        "order": "Sorted by",
+        "limit": "Up to rows",
+        "asc": "ascending",
+        "desc": "descending"
+      }
+    }
   },
   "scheduledReports": {
     "title": "Scheduled reports and alerts",

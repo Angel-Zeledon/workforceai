@@ -498,6 +498,7 @@ const COMMENT_BASE: Record<CommentTargetType, string> = {
   run: 'runs',
   registered_model: 'registered-models',
   deployment: 'deployments',
+  dashboard: 'dashboards',
 };
 
 export const commentsApi = {

@@ -961,6 +961,30 @@ def schedule_llm_maintenance() -> None:
     )
 
 
+#: APScheduler id of the data freshness check (sources that set a freshness limit).
+FRESHNESS_JOB_ID = "system:data-freshness"
+
+
+def run_freshness_check() -> None:
+    """Alert on sources that are older than their ``freshness_sla_hours`` (once per outage)."""
+    from pycaret_server.data_refresh import check_freshness
+
+    with get_session() as s:
+        check_freshness(s)
+
+
+def schedule_freshness_check() -> None:
+    """Run :func:`run_freshness_check` every 10 minutes."""
+    get_scheduler().add_job(
+        run_freshness_check,
+        IntervalTrigger(minutes=10),
+        id=FRESHNESS_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the GenAI ops maintenance (expired traces, interrupted judge jobs).
 GENAI_MAINTENANCE_JOB_ID = "system:genai-maintenance"
 

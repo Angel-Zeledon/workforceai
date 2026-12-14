@@ -189,13 +189,4 @@ SPECS: tuple[ConnectorSpec, ...] = (
         secret="service_account", secret_optional=True, capabilities=frozenset({"browse", "describe"}),
         docs="google", note="Read only; the latest cell of each column. No incremental key.",
     ),
-    ConnectorSpec(
-        "google_sheets", "Google Sheets", "google", "GSH",
-        module="google.auth", package="google-auth", extra="sheets", license="Apache-2.0",
-        fields=(Field("spreadsheet", required=True, placeholder="https://docs.google.com/spreadsheets/d/..."),),
-        options=(Field("cell_range", placeholder="A1:F500"), Field("header_row", "number", placeholder="1"),
-                 Field("value_render", "select", options=("formatted", "unformatted"), advanced=True)),
-        secret="service_account", capabilities=frozenset({"browse", "describe"}), docs="google",
-        note="Share the spreadsheet with the service account's e-mail address (viewer is enough).",
-    ),
 )

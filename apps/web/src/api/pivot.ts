@@ -130,5 +130,8 @@ export const pivotApi = {
   create: (wsId: string, body: { name: string; data_source_id: string; spec: PivotSpec }) =>
     api.post<SavedPivot>(`/workspaces/${wsId}/pivots`, body).then((r) => r.data),
   get: (wsId: string, id: string) => api.get<SavedPivot>(`/workspaces/${wsId}/pivots/${id}`).then((r) => r.data),
+  /** Rename and / or replace the spec. Owner or admin only (coded 403 `pivot_owner_only`); a taken name is a coded 409. */
+  update: (wsId: string, id: string, body: { name?: string; spec?: PivotSpec }) =>
+    api.patch<SavedPivot>(`/workspaces/${wsId}/pivots/${id}`, body).then((r) => r.data),
   remove: (wsId: string, id: string) => api.delete<void>(`/workspaces/${wsId}/pivots/${id}`).then((r) => r.data),
 };
