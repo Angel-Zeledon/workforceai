@@ -7,6 +7,7 @@ import { formatDateTime } from '@/i18n/format';
 import { usePt } from './usePt';
 
 /** The `config` object a trigger kind needs, from the form's fields. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function buildTriggerConfig(
   kind: TriggerKind,
   f: { cron: string; intervalMinutes: string; dataSourceId: string; deploymentId: string; repoId: string; branches: string },
@@ -34,6 +35,7 @@ export function buildTriggerConfig(
   }
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function triggerFormValid(kind: TriggerKind, config: Record<string, unknown>): boolean {
   if (kind === 'data_arrival') return !!config.data_source_id;
   if (kind === 'git_push') return !!config.repo_id;

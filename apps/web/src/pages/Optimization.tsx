@@ -25,6 +25,7 @@ import { formatDateTime, formatNumber } from '@/i18n/format';
 const FIELD =
   'w-full rounded-md border border-ink-200 bg-white px-2 py-1.5 text-sm dark:border-ink-700 dark:bg-ink-900';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function studyPath(wsId: string, projectId: string, studyId: string): string {
   return `/workspaces/${wsId}/projects/${projectId}/optimization/${studyId}`;
 }

@@ -56,7 +56,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
                   <code className="text-xs">{m.kind === 'expression' ? m.expression : m.entrypoint}</code>
                   <span className="ml-2 text-ink-500">{m.greater_is_better ? t('breadth.metrics.higher') : t('breadth.metrics.lower')}</span>
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => archive.mutate(m.id)}>{t('breadth.metrics.archive')}</Button>
+                <Button variant="ghost" onClick={() => archive.mutate(m.id)}>{t('breadth.metrics.archive')}</Button>
               </li>
             ))}
           </ul>

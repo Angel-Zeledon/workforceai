@@ -29,6 +29,7 @@ import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { formatDateTime } from '@/i18n/format';
 
 /** One OpenSSH public key per line; blank lines are ignored (none = SSH stays off). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function splitKeys(text: string): string[] | undefined {
   const keys = text
     .split('\n')

@@ -209,7 +209,7 @@ export function catalogFormValid(f: CatalogForm): boolean {
 }
 
 export function buildCatalogBody(f: CatalogForm): CatalogCreate {
-  const config =
+  const config: Record<string, string> =
     f.kind === 'unity_catalog'
       ? { host: f.host.trim(), catalog: f.catalog.trim(), schema: f.schema.trim() }
       : { endpoint: f.endpoint.trim(), tenant_id: f.tenantId.trim(), client_id: f.clientId.trim() };

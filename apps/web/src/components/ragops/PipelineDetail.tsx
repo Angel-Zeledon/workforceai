@@ -21,6 +21,7 @@ import { PipelineDialog } from './PipelineDialog';
 
 type Section = 'build' | 'try' | 'evaluate' | 'deploy';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function statusPill(status: string) {
   return status === 'ready' ? 'pill-success' : status === 'stale' ? 'pill-warn' : status === 'error' ? 'pill-danger' : 'pill-neutral';
 }

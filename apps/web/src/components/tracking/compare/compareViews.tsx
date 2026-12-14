@@ -350,4 +350,5 @@ export function ConfusionCompare({ d }: { d: CompareData }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export { buildAxes };

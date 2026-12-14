@@ -40,6 +40,7 @@ const STATE_PILL: Record<BudgetState, string> = {
 };
 
 /** Percent of a budget used, clamped for a progress bar. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function barWidth(percent: number): number {
   if (!Number.isFinite(percent) || percent < 0) return 0;
   return Math.min(100, percent);

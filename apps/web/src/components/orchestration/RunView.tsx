@@ -16,6 +16,7 @@ import { DagCanvas } from './DagCanvas';
 import { foldStatus, statusTone } from './graph';
 import { usePt } from './usePt';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function runTone(status: RunStatus) {
   if (status === 'succeeded') return 'success' as const;
   if (status === 'failed') return 'danger' as const;
@@ -30,6 +31,7 @@ export function RunStatusChip({ status }: { status: RunStatus }) {
 }
 
 /** The steps to draw: the run's own snapshot, else rebuilt from its step runs. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function stepsOfRun(run: OrchRun): PipelineStep[] {
   if (run.spec?.steps?.length) return run.spec.steps;
   const seen = new Map<string, PipelineStep>();
@@ -41,6 +43,7 @@ export function stepsOfRun(run: OrchRun): PipelineStep[] {
   return [...seen.values()];
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function statusByBase(steps: readonly OrchStepRun[] | undefined): Record<string, StepStatus | undefined> {
   const groups = new Map<string, StepStatus[]>();
   for (const s of steps ?? []) groups.set(s.base_id, [...(groups.get(s.base_id) ?? []), s.status]);

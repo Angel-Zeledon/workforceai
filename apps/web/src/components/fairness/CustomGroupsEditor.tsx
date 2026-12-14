@@ -53,6 +53,7 @@ function ruleOk(r: DraftRule): boolean {
 }
 
 /** The request form of the drafts; only complete attributes are kept. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function toCustomGroups(drafts: DraftAttribute[]): CustomAttribute[] {
   return drafts
     .map((a) => ({
@@ -68,6 +69,7 @@ export function toCustomGroups(drafts: DraftAttribute[]): CustomAttribute[] {
 }
 
 /** Rebuilds the form from a stored request, so a saved check can be edited. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function fromCustomGroups(attrs: CustomAttribute[] | undefined): DraftAttribute[] {
   return (attrs ?? []).map((a) => ({
     name: a.name,

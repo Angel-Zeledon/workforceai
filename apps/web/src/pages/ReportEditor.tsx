@@ -84,7 +84,6 @@ export function ReportEditor() {
     setItems((r.content?.blocks ?? []).map(withKey));
     setDirty(false);
     // withKey only bumps a counter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report.data]);
 
   useEffect(() => {

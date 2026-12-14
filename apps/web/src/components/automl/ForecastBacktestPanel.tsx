@@ -32,6 +32,7 @@ type Num = number | null | undefined;
 const BAND_COLOR = 'rgba(37, 99, 235, 0.15)';
 
 /** Plotly traces of one series: history, each window's forecast and band, the future. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function buildFigure(
   data: BacktestSeries,
   labels: { actual: string; backtest: (n: number) => string; future: string; band: string },

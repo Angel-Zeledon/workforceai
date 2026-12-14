@@ -20,6 +20,7 @@ function initial(p: NotebookParameter): string {
 }
 
 /** Text typed in the form -> the JSON value the parameter's type expects. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function coerce(p: NotebookParameter, raw: string): unknown {
   switch (p.type) {
     case 'boolean':

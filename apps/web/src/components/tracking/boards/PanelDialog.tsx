@@ -7,6 +7,7 @@ import type { Panel, PanelType, RunsSpec } from '@/api/trackingBoards';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const PANEL_TYPES: PanelType[] = ['line', 'scatter', 'bar', 'table', 'parallel', 'media', 'markdown'];
 
 const csv = (v: string): string[] =>
@@ -15,6 +16,7 @@ const csv = (v: string): string[] =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function blankPanel(type: PanelType): Panel {
   const runs: RunsSpec = { run_ids: [], experiment_id: null, filter: '', order_by: [], limit: 10 };
   const base = { id: '', title: '', w: 1 };

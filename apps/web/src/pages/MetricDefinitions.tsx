@@ -54,6 +54,7 @@ export interface FormState {
   currency: string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const EMPTY_FORM: FormState = {
   name: '',
   synonymsEn: '',
@@ -77,6 +78,7 @@ const words = (s: string): string[] =>
     .filter(Boolean);
 
 /** "12", "true", "a, b" -> the typed value the server expects (kind is checked there). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function parseFilterValue(op: string, raw: string): unknown {
   if (op === 'is_null' || op === 'not_null') return undefined;
   const one = (v: string): unknown => {
@@ -94,6 +96,7 @@ function valueText(v: unknown): string {
   return Array.isArray(v) ? v.join(', ') : String(v);
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function specToForm(s: MetricSpec | null | undefined): FormState {
   if (!s) return EMPTY_FORM;
   return {
@@ -113,6 +116,7 @@ export function specToForm(s: MetricSpec | null | undefined): FormState {
   };
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function formToSpec(f: FormState): MetricSpecInput {
   const filters: MetricFilter[] = f.filters
     .filter((x) => x.column)
