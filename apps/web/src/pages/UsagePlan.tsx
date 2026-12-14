@@ -22,7 +22,6 @@ import {
   Cpu,
   Network,
   Database,
-  FileText,
   FileUp,
   FolderKanban,
   Gauge,
@@ -43,7 +42,6 @@ import {
   Timer,
   Users,
   Wallet,
-  LayoutDashboard,
   Zap,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
