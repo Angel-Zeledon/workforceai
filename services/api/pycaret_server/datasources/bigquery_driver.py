@@ -32,6 +32,7 @@ import unicodedata
 from typing import Any
 
 from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources.write_frame import WriteFrameMixin
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -286,7 +287,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_table_ref(config)}"
 
 
-class BigQueryDriver(ProbedConnection, DatasourceDriver):
+class BigQueryDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "bigquery"
 
     def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:

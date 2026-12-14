@@ -431,6 +431,11 @@ def _monitor_run(
         control=monitor["control"],
         user_id=sched.created_by,
     )
+    from pycaret_server.pred_sink import hooks as sink_hooks
+
+    sunk = sink_hooks.after_scored(session, d, source="schedule", source_id=run.id, monitor=monitor)
+    if sunk is not None:
+        info = {**info, "prediction_sink": {k: sunk[k] for k in ("added", "skipped", "capped")}}
     try:
         run.details = {**(run.details or {}), "monitoring": info}
         session.commit()

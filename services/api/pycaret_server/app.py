@@ -357,6 +357,9 @@ async def _lifespan(app: FastAPI):
         from pycaret_server.analyst_reports.jobs import schedule_purge as schedule_report_purge
 
         schedule_report_purge()
+        from pycaret_server.pred_sink.jobs import schedule_sync as schedule_pred_sink_sync
+
+        schedule_pred_sink_sync()
     except Exception:  # noqa: BLE001
         import logging
 
@@ -876,6 +879,10 @@ def create_app() -> FastAPI:
 
     app.include_router(requests_api.router, prefix="/api/v1")
     app.include_router(materialize_api.router, prefix="/api/v1")
+    # pred-to-data: predictions and model health as data sources, write-back to customer databases.
+    from pycaret_server.api import pred_sink as pred_sink_api
+
+    app.include_router(pred_sink_api.router, prefix="/api/v1")
     # Governed metric definitions used by Ask your data and the key drivers.
     from pycaret_server.api import metrics as metrics_api
 

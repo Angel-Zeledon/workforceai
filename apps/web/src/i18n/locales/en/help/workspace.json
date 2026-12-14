@@ -1477,6 +1477,18 @@
     "title": "Materialised datasets",
     "body": "How many saved queries or pivots can be kept as datasets in the evaluation. Delete a recipe you no longer use; its versions stay."
   },
+  "quotaPredSinks": {
+    "title": "Prediction tables",
+    "body": "Deployments of this workspace that publish their predictions as a table."
+  },
+  "quotaPredSinkRows": {
+    "title": "Prediction rows today",
+    "body": "Prediction rows kept today across the workspace, against the daily limit. Rows over the limit are not kept."
+  },
+  "quotaDashboards": {
+    "title": "Dashboards",
+    "body": "Dashboards this workspace keeps (archived ones do not count)."
+  },
   "quotaDeployTargets": {
     "title": "Deploy targets",
     "body": "How many clusters or cloud accounts this workspace can connect in the evaluation."
