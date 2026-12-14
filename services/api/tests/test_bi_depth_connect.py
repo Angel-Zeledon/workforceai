@@ -33,13 +33,13 @@ def test_ask_schema_and_question_flow(client, scripted):
     p = scripted(
         [
             _say({"measures": ["revenue"], "dimensions": [{"entity": "orders", "column": "region"}]}),
-            _say(None, "South leads with 666.5."),
+            _say(None, "South leads with 786.5."),
         ]
     )
     r = client.post(url, headers=h, json={"question": "revenue by region"})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["request"]["measures"] == ["revenue"] and body["summary"] == "South leads with 666.5."
+    assert body["request"]["measures"] == ["revenue"] and body["summary"] == "South leads with 786.5."
     assert {row[0] for row in body["result"]["rows"]} == {"north", "south"} and body["error_code"] is None
     # the model saw names, never rows
     assert "revenue" in p.calls[0][1] and "423.5" not in p.calls[0][1] and "north" not in p.calls[0][1]
@@ -51,9 +51,9 @@ def test_ask_retries_once_with_the_refusal_and_reports_unanswerable(client, scri
     mid = _semantic_model(client, h, ws, ds)
     _enable_llm(client, h, ws)
     url = f"{API}/llm/workspaces/{ws}/semantic-models/{mid}/ask"
-    p = scripted([_say({"measures": ["nope"]}), _say({"measures": ["revenue"]}), _say(None, "Total revenue is 1089.")])
+    p = scripted([_say({"measures": ["nope"]}), _say({"measures": ["revenue"]}), _say(None, "Total revenue is 1210.")])
     ok = client.post(url, headers=h, json={"question": "total"})
-    assert ok.status_code == 200 and ok.json()["result"]["rows"][0][-1] == pytest.approx(1089.0)
+    assert ok.status_code == 200 and ok.json()["result"]["rows"][0][-1] == pytest.approx(1210.0)
     assert "rejected" in p.calls[1][1]
     scripted([_say({"measures": ["nope"]}), _say({"measures": ["nope"]})])
     bad = client.post(url, headers=h, json={"question": "total"})

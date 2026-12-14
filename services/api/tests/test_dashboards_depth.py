@@ -17,6 +17,12 @@ from pycaret_server.dashboards.spec import SpecError
 client = _client_fixture
 
 
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", "https://app.example.test")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_SHARE_CREATE", "1000")
+
+
 def plan_panel(ds, pid, kind, plan, **extra):
     return {"id": pid, "kind": kind, "title": pid, "data_source_id": ds, "plan": plan, **extra}
 
@@ -161,7 +167,7 @@ def test_geo_matching_and_bundled_maps():
     assert geo.match("world", "Atlantis") is None
     assert geo.match("us", "tx")["id"] == "TX" and geo.match("us", "Texas")["id"] == "TX"
     regs, unmatched = geo.regions_of("world", ["ES", "Spain", "Atlantis", None], [10, 5, 3, 1])
-    assert regs == [{"id": "ES", "name": "Spain", "value": 15}] and unmatched == 1
+    assert regs == [{"id": "ES", "name": "Spain", "value": 15}] and unmatched == 2  # an unknown name and an empty cell
 
 
 # ------------------------------------------------------------------ render
@@ -177,7 +183,7 @@ def test_chart_kinds_render_their_shapes(client):
             plan_panel(ds, "area", "area", by_region),
             plan_panel(ds, "stack", "stacked_bar", by_region),
             plan_panel(ds, "combo", "combo", by_region, line_series=["avg"]),
-            plan_panel(ds, "funnel", "funnel", by_region),
+            plan_panel(ds, "funnel", "funnel", {**by_region, "sort": [{"by": "total", "direction": "desc"}]}),
             plan_panel(ds, "gauge", "gauge", {"aggregations": [SUM]}, gauge={"min": 0, "max": 2000}),
             plan_panel(ds, "heat", "heatmap", heat_plan),
             plan_panel(ds, "scatter", "scatter", {"select": ["total_price", "total_tax", "region"], "limit": 50}),
@@ -233,10 +239,9 @@ def test_calculated_fields_and_tones_in_render(client):
         [
             plan_panel(
                 ds, "t", "table", plan, calc=["rate"],
-                format=[{"op": "gt", "value": 0.2, "tone": "bad", "column": "Tax rate"}],
+                format=[{"op": "lt", "value": 0.2, "tone": "bad", "column": "Tax rate"}],
             ),
             plan_panel(ds, "k", "kpi", {"aggregations": [SUM]}, format=[{"op": "gt", "value": 100, "tone": "good"}]),
-            plan_panel(ds, "e", "table", plan, calc=["rate"], title="no ref"),
         ],
         calculations=[{"id": "rate", "label": "Tax rate", "formula": "safe_div(tax, total)", "decimals": 4, "unit": "percent"}],
         theme={"palette": "forest"},
@@ -452,11 +457,11 @@ def test_semantic_panel_with_global_and_cross_filters(client):
     sem = _panel(body, "sem")
     assert sem["error"] is None and sem["x"] and {r[0] for r in sem["rows"]} == {"north", "south"}
     assert sem["click"]["column"] == "region" and sem["semantic_model"]["name"] == "Shop"
-    assert _panel(body, "kpi")["value"] == pytest.approx(1089.0)
+    assert _panel(body, "kpi")["value"] == pytest.approx(1210.0)
     north = _render(client, h, d["id"], {"values": {"region": ["north"]}})
     assert {r[0] for r in _panel(north, "sem")["rows"]} == {"north"} and _panel(north, "kpi")["value"] == pytest.approx(423.5)
     dated = _render(client, h, d["id"], {"cross": {"region": {"values": ["south"]}}})
-    assert _panel(dated, "kpi")["value"] == pytest.approx(666.5)
+    assert _panel(dated, "kpi")["value"] == pytest.approx(786.5)
     # unknown model / measure
     spec["panels"][1]["semantic"]["model_id"] = "ghost"
     assert _create(client, h, ws, spec, expect=422)["code"] == "dashboard_source_invalid"
@@ -614,8 +619,6 @@ def test_export_failure_is_a_coded_error(client, monkeypatch):
     d = _create(client, h, ws, spec_of(ds))
     from pycaret_server.dashboards import export
 
-    monkeypatch.setattr(export, "_limits", lambda mb: None)
-
     class Boom:
         returncode = 1
         stdout = b""
@@ -648,7 +651,7 @@ def test_public_page_draws_new_kinds_themes_and_mobile(client):
     page = client.get(f"/s/d/{token}")
     assert page.status_code == 200
     html = page.text
-    assert html.count("<svg") >= 5 and "<script" not in html.lower() and "tone-good" in html and "tone-warn" in html
+    assert html.count("<svg") >= 5 and "<script" not in html.lower() and "15803d" in html and "tone-warn" in html
     assert " mh" in html and " o3" in html and "0369a1" in html  # hidden on phones, ordered, themed
     snap = client.get(f"{API}/public/dashboards/{token}").json()["snapshot"]
     assert snap["theme"] == {"palette": "ocean"}

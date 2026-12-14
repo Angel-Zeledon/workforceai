@@ -288,10 +288,9 @@ def public_payload(spec: dict[str, Any], rendered: dict[str, Any]) -> dict[str, 
         if item["failed"]:
             for k in PAYLOAD_PANEL_KEYS[5:]:
                 item.pop(k, None)
-        elif p.get("freshness"):
-            fr = p["freshness"]
-            item["stale"] = bool(fr.get("stale")) or bool(fr.get("refresh_failed"))
-            item["as_of"] = fr.get("as_of")
+        elif (p.get("freshness") or {}).get("stale") or (p.get("freshness") or {}).get("refresh_failed"):
+            item["stale"] = True
+            item["as_of"] = p["freshness"].get("as_of")
         panels.append(item)
     applied = []
     flt = rendered["filters"]

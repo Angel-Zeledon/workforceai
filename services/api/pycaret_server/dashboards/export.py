@@ -2,13 +2,14 @@
 
 The API process computes the panels (already bounded by the render slot and deadline), then hands the
 payload to ``python -m pycaret_server.dashboards.rasterize``. The child has a wall-clock limit, an address
-space limit (where the OS supports it) and runs one at a time per ``dashboard_export_concurrency``, so a
+space limit (set by the child itself, where the OS supports it) and runs one at a time per ``dashboard_export_concurrency``, so a
 big dashboard cannot starve the API. A failure is a coded error, never a stack trace.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -22,22 +23,6 @@ from pycaret_server.errors import ApiError
 FORMATS = {"png": "image/png", "pdf": "application/pdf"}
 _LOCK = threading.Lock()
 _SEMS: dict[int, threading.BoundedSemaphore] = {}
-
-
-def _limits(mb: int) -> Any:
-    try:
-        import resource
-    except ImportError:  # pragma: no cover - not on Windows
-        return None
-
-    def apply() -> None:
-        cap = mb * 1024 * 1024
-        try:
-            resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
-        except (ValueError, OSError):  # some kernels (macOS) refuse a lower address-space limit
-            pass
-
-    return apply
 
 
 def draw(payload: dict[str, Any], fmt: str) -> bytes:
@@ -58,7 +43,7 @@ def draw(payload: dict[str, Any], fmt: str) -> bytes:
             input=json.dumps(payload, default=str).encode("utf-8"),
             capture_output=True,
             timeout=s.dashboard_export_seconds,
-            preexec_fn=_limits(s.dashboard_export_memory_mb),  # noqa: PLW1509
+            env={**os.environ, "PYCARET_EXPORT_MEMORY_MB": str(s.dashboard_export_memory_mb)},
             check=False,
         )
     except subprocess.TimeoutExpired as exc:

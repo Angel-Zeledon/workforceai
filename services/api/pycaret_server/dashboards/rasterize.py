@@ -414,7 +414,22 @@ def to_pdf(payload: dict[str, Any]) -> bytes:
     return buf.getvalue()
 
 
+def _limit_memory() -> None:
+    """Cap the address space (Linux); a kernel that refuses a lower limit keeps the time limit of the parent."""
+    import os
+
+    try:
+        import resource
+
+        mb = int(os.environ.get("PYCARET_EXPORT_MEMORY_MB", "0"))
+        if mb > 0:
+            resource.setrlimit(resource.RLIMIT_AS, (mb * 1024 * 1024, mb * 1024 * 1024))
+    except (ImportError, ValueError, OSError):
+        pass
+
+
 def main(argv: list[str]) -> int:
+    _limit_memory()
     fmt = argv[1] if len(argv) > 1 else "png"
     payload = json.loads(sys.stdin.buffer.read())
     data = to_pdf(payload) if fmt == "pdf" else to_png(payload)
