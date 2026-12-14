@@ -18,6 +18,7 @@ import (
 	"aiworkforce/backend/internal/connections/customapi"
 	"aiworkforce/backend/internal/connections/mcp"
 	"aiworkforce/backend/internal/connections/database"
+	"aiworkforce/backend/internal/connections/warehouse"
 	"aiworkforce/backend/internal/connections/drive"
 	"aiworkforce/backend/internal/connections/github"
 	"aiworkforce/backend/internal/connections/gmail"
@@ -129,6 +130,14 @@ func wireConnections(ctx context.Context, cfg config.Config, log *slog.Logger, p
 	}
 	providers := map[string]connections.Provider{"google_gmail": gm, "google_calendar": cal, "google_drive": drv, "github": gh, "slack": sl, "linkedin": li,
 		connections.SourceProvider: capi, connections.DatabaseProvider: dbsrc, connections.MCPProvider: mcpsrc}
+	// Cloud data warehouses, read only (docs/architecture/data-warehouse-sources.md): one provider per warehouse.
+	for _, kind := range []string{warehouse.Snowflake, warehouse.BigQuery, warehouse.Databricks} {
+		wh, err := warehouse.New(kind)
+		if err != nil {
+			return connWiring{}, err
+		}
+		providers[kind] = wh
+	}
 	if st := cfg.VendorIntegrations.State(); st.Enabled {
 		log.Info("VENDOR_INTEGRATIONS: vendor-specific connectors enabled", "providers", st.Providers)
 	} else {

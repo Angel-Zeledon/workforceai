@@ -27,7 +27,7 @@ const CodeDisabled = "vendor_integrations_disabled"
 const SlackChannel = "slack"
 
 // generic providers are not tied to any product: they are always available.
-var generic = map[string]bool{"custom_api": true, "database": true, "mcp": true}
+var generic = map[string]bool{"custom_api": true, "database": true, "mcp": true, "snowflake": true, "bigquery": true, "databricks": true}
 
 // Vendors lists the vendor-specific provider ids known to this build (manifests under
 // internal/connections/providers plus the Slack channel). Unknown ids in a list are ignored (and reported by Parse).

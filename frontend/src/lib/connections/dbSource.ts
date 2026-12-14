@@ -77,5 +77,6 @@ export const looksLikeConnString = (s: string) => /^postgres(ql)?:\/\/\S+$/i.tes
 /** Codes the server may answer for a database call (each has a conn.db.err.<code> text). */
 export const DB_ERROR_CODES = ["sql_empty", "sql_too_long", "sql_invalid", "sql_multiple_statements", "sql_not_read_only", "sql_forbidden_function",
   "sql_schema_not_allowed", "sql_timeout", "db_read_only_not_enforced", "db_unreachable", "db_address_not_allowed", "db_host_not_found", "db_tls_failed",
-  "db_not_found", "db_not_configured", "reauth_required", "rate_limit", "engine_not_supported"] as const;
+  "db_not_found", "db_not_configured", "reauth_required", "rate_limit", "engine_not_supported",
+  "wh_not_configured", "wh_unreachable", "wh_query_failed"] as const;
 export const isDbErrorCode = (c: string | undefined): c is (typeof DB_ERROR_CODES)[number] => !!c && (DB_ERROR_CODES as readonly string[]).includes(c);
