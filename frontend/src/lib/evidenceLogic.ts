@@ -11,6 +11,8 @@ export interface CitationSource {
   artifact_id?: string; sheet?: string; cell?: string; cell_value?: string;
   file_id?: string; path?: string; version?: number;
   provider?: string; tool?: string; item_id?: string; read_at?: string;
+  /** The exact place in the file that was checked to hold the figure (set by the backend) */
+  page?: number; slide?: number; range?: string; from_ocr?: boolean; formula?: string;
 }
 
 export interface Citation {

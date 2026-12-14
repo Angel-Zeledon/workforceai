@@ -39,6 +39,7 @@ func (s *server) mountSessionTrace(r chi.Router) {
 	}
 	read := s.can(auth.PermActivityRead) // every role holds it; each handler checks who may open what
 	r.With(read).Get("/requests/{id}/trace", s.getSessionTrace)
+	r.With(read).Get("/requests/{id}/trace/plain", s.getPlainTrace)
 	r.With(read).Get("/requests/{id}/trace/export", s.exportSessionTrace)
 	r.With(read).Get("/session-traces", s.listSessionTraces)
 }

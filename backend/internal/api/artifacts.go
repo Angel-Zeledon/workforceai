@@ -58,6 +58,7 @@ func (s *server) mountArtifacts(r chi.Router) {
 	r.With(write, s.workArtifact).Delete("/artifacts/{id}", s.archiveArtifact)
 	r.With(write, s.workArtifact).Post("/artifacts/{id}/versions", s.saveArtifactVersion)
 	r.With(read, s.can(auth.PermArtifactsExport), s.workArtifact).Get("/artifacts/{id}/export", s.exportArtifact)
+	r.With(read, s.workArtifact).Get("/artifacts/{id}/method", s.artifactMethod)
 	r.With(read, s.workArtifact).Get("/artifacts/{id}/versions", s.artifactVersions)
 	r.With(read, s.workArtifact).Get("/artifacts/{id}/versions/{n}", s.artifactVersion)
 	r.With(write, s.workArtifact).Post("/artifacts/{id}/restore", s.restoreArtifact)

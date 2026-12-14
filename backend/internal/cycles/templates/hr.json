@@ -1,0 +1,500 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "hr",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "hr.payroll_biweekly",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 15,
+        "roll": "back",
+        "offset_bdays": -2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Corte de nómina quincenal (primera quincena)",
+          "note": "Dos días hábiles antes del pago del día 15."
+        },
+        "en": {
+          "title": "Biweekly payroll cut (first half)",
+          "note": "Two business days before the pay date on the 15th."
+        },
+        "pt": {
+          "title": "Corte da folha quinzenal (primeira quinzena)",
+          "note": "Dois dias úteis antes do pagamento do dia 15."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Es el corte de nómina de la primera quincena. Reúne las incidencias del periodo (faltas, retardos, horas extra, incapacidades, altas y bajas) y marca las que no tienen soporte. Deja el pre-cálculo para que lo revise el responsable; no lo timbres.",
+            "suggestion": "Reúne las incidencias de la quincena para el corte de nómina"
+          },
+          "en": {
+            "text": "It is the payroll cut for the first half of the month. Gather the period's incidents (absences, lateness, overtime, sick leave, hires and exits) and flag the ones without support. Leave the pre-calculation for the owner to review; do not stamp it.",
+            "suggestion": "Gather the half-month incidents for the payroll cut"
+          },
+          "pt": {
+            "text": "É o corte da folha da primeira quinzena. Reúna as ocorrências do período (faltas, atrasos, horas extras, afastamentos, admissões e desligamentos) e marque as sem comprovação. Deixe o pré-cálculo para o responsável revisar; não o carimbe.",
+            "suggestion": "Reúna as ocorrências da quinzena para o corte da folha"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.payroll_biweekly_2",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": -1,
+        "roll": "back",
+        "offset_bdays": -2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Corte de nómina quincenal (segunda quincena)",
+          "note": "Dos días hábiles antes del pago de fin de mes."
+        },
+        "en": {
+          "title": "Biweekly payroll cut (second half)",
+          "note": "Two business days before the end-of-month pay date."
+        },
+        "pt": {
+          "title": "Corte da folha quinzenal (segunda quinzena)",
+          "note": "Dois dias úteis antes do pagamento de fim de mês."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Es el corte de nómina de la segunda quincena. Reúne las incidencias del periodo (faltas, retardos, horas extra, incapacidades, altas y bajas) y marca las que no tienen soporte. Deja el pre-cálculo para revisión; no lo timbres.",
+            "suggestion": "Reúne las incidencias de la segunda quincena para el corte de nómina"
+          },
+          "en": {
+            "text": "It is the payroll cut for the second half of the month. Gather the period's incidents (absences, lateness, overtime, sick leave, hires and exits) and flag the ones without support. Leave the pre-calculation for review; do not stamp it.",
+            "suggestion": "Gather the second-half incidents for the payroll cut"
+          },
+          "pt": {
+            "text": "É o corte da folha da segunda quinzena. Reúna as ocorrências do período (faltas, atrasos, horas extras, afastamentos, admissões e desligamentos) e marque as sem comprovação. Deixe o pré-cálculo para revisão; não o carimbe.",
+            "suggestion": "Reúna as ocorrências da segunda quinzena para o corte da folha"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.payroll_monthly",
+      "countries": [
+        "ES",
+        "CO",
+        "CL",
+        "AR",
+        "PE"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 25,
+        "roll": "back"
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "confirm": {
+        "es": "El día 25 es una propuesta: ajústalo al corte real de tu empresa y a tu convenio.",
+        "en": "The 25th is a proposal: adjust it to your company's real cut and your agreement.",
+        "pt": "O dia 25 é uma proposta: ajuste ao corte real da sua empresa e ao seu acordo."
+      },
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Corte de nómina mensual",
+          "note": "Cierre de incidencias del mes antes de calcular la nómina."
+        },
+        "en": {
+          "title": "Monthly payroll cut",
+          "note": "Month's incidents closed before payroll is calculated."
+        },
+        "pt": {
+          "title": "Corte da folha mensal",
+          "note": "Fechamento das ocorrências do mês antes de calcular a folha."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Es el corte de nómina del mes. Reúne las incidencias (ausencias, horas extra, bajas médicas, altas y bajas, variables) y marca las que no tienen soporte. Deja el pre-cálculo para que lo revise el responsable.",
+            "suggestion": "Reúne las incidencias del mes para el corte de nómina"
+          },
+          "en": {
+            "text": "It is the month's payroll cut. Gather the incidents (absences, overtime, sick leave, hires and exits, variables) and flag the ones without support. Leave the pre-calculation for the owner to review.",
+            "suggestion": "Gather the month's incidents for the payroll cut"
+          },
+          "pt": {
+            "text": "É o corte da folha do mês. Reúna as ocorrências (ausências, horas extras, afastamentos, admissões e desligamentos, variáveis) e marque as sem comprovação. Deixe o pré-cálculo para o responsável revisar.",
+            "suggestion": "Reúna as ocorrências do mês para o corte da folha"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.imss_bimestral",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 17,
+        "months": [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        "roll": "forward"
+      },
+      "cadence": "bimonthly",
+      "legal": true,
+      "source": "Ley del Seguro Social, art. 39 (pago el día 17); no está en el informe de negocio",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha conocida por el texto de la ley y no por el informe de negocio: confirma con tu contador o con el IMSS.",
+        "en": "Date known from the text of the law and not from the business review: confirm with your accountant or the IMSS.",
+        "pt": "Data conhecida pelo texto da lei e não pelo relatório de negócios: confirme com seu contador ou com o IMSS."
+      },
+      "i18n": {
+        "es": {
+          "title": "IMSS: cuotas bimestrales (SUA/IDSE, día 17)",
+          "note": "Retiro, cesantía y vejez e INFONAVIT del bimestre que cerró."
+        },
+        "en": {
+          "title": "IMSS: bimonthly contributions (SUA/IDSE, the 17th)",
+          "note": "Retirement and INFONAVIT for the bimonth that closed."
+        },
+        "pt": {
+          "title": "IMSS: contribuições bimestrais (SUA/IDSE, dia 17)",
+          "note": "Aposentadoria e INFONAVIT do bimestre que fechou."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Prepara el cálculo de las cuotas bimestrales del IMSS del bimestre que cerró: cuadra el salario base de cotización contra la nómina y lista las altas, bajas y modificaciones de salario del periodo. Deja el papel de trabajo para revisión; no generes el pago.",
+            "suggestion": "Prepara las cuotas bimestrales del IMSS (vencen el 17)"
+          },
+          "en": {
+            "text": "Prepare the calculation of the IMSS bimonthly contributions for the bimonth that closed: tie the contribution base salary to payroll and list the period's hires, exits and salary changes. Leave the working paper for review; do not generate the payment.",
+            "suggestion": "Prepare the IMSS bimonthly contributions (due on the 17th)"
+          },
+          "pt": {
+            "text": "Prepare o cálculo das contribuições bimestrais do IMSS do bimestre que fechou: confira o salário-base de contribuição com a folha e liste admissões, desligamentos e alterações salariais do período. Deixe o papel de trabalho para revisão; não gere o pagamento.",
+            "suggestion": "Prepare as contribuições bimestrais do IMSS (vencem dia 17)"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.aguinaldo",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 20,
+        "months": [
+          12
+        ],
+        "roll": "back"
+      },
+      "cadence": "annual",
+      "legal": true,
+      "source": "Ley Federal del Trabajo, art. 87",
+      "reviewed": "2026-12-13",
+      "i18n": {
+        "es": {
+          "title": "Aguinaldo (antes del 20 de diciembre)",
+          "note": "Se paga antes del 20 de diciembre: 15 días de salario como mínimo."
+        },
+        "en": {
+          "title": "Christmas bonus «aguinaldo» (before 20 December)",
+          "note": "Paid before 20 December: at least 15 days of salary."
+        },
+        "pt": {
+          "title": "Décimo terceiro «aguinaldo» (antes de 20 de dezembro)",
+          "note": "Pago antes de 20 de dezembro: no mínimo 15 dias de salário."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": -8,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Calcula el aguinaldo del año por persona: días trabajados, salario diario y el importe, con la parte exenta y la gravada. Marca los casos especiales (ingresos a mitad de año, incapacidades, bajas). Deja el cálculo para revisión; no pagues nada.",
+            "suggestion": "Calcula el aguinaldo del año (se paga antes del 20 de diciembre)"
+          },
+          "en": {
+            "text": "Calculate the year's aguinaldo per person: days worked, daily wage and the amount, with the exempt and taxable parts. Flag the special cases (mid-year hires, sick leave, exits). Leave the calculation for review; do not pay anything.",
+            "suggestion": "Calculate this year's aguinaldo (paid before 20 December)"
+          },
+          "pt": {
+            "text": "Calcule o aguinaldo do ano por pessoa: dias trabalhados, salário diário e o valor, com a parte isenta e a tributável. Marque os casos especiais (admissões no meio do ano, afastamentos, desligamentos). Deixe o cálculo para revisão; não pague nada.",
+            "suggestion": "Calcule o aguinaldo do ano (pago antes de 20 de dezembro)"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.ptu",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 30,
+        "months": [
+          5
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": true,
+      "source": "LFT art. 122; informe de negocio 2026-12-13",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Sin verificar: depende de la fecha en que se presentó la declaración anual (30 de mayo si fue el 31 de marzo, en una de las fuentes). Confirma con tu contador.",
+        "en": "Not verified: it depends on the date the annual return was filed (30 May if it was 31 March, in one source). Confirm with your accountant.",
+        "pt": "Não verificado: depende da data em que a declaração anual foi apresentada (30 de maio se foi 31 de março, em uma das fontes). Confirme com seu contador."
+      },
+      "i18n": {
+        "es": {
+          "title": "PTU: reparto de utilidades (30 de mayo)",
+          "note": "Dentro de los 60 días siguientes a la declaración anual."
+        },
+        "en": {
+          "title": "PTU: profit sharing (30 May)",
+          "note": "Within 60 days of the annual return."
+        },
+        "pt": {
+          "title": "PTU: participação nos lucros (30 de maio)",
+          "note": "Dentro de 60 dias após a declaração anual."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": -10,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Prepara el cálculo del reparto de utilidades (PTU) por persona: renta gravable, tope por trabajador y días trabajados. Lista los casos con reglas especiales. Deja el cálculo para revisión; no pagues nada.",
+            "suggestion": "Prepara el cálculo del reparto de utilidades (PTU)"
+          },
+          "en": {
+            "text": "Prepare the profit-sharing (PTU) calculation per person: taxable income, per-worker cap and days worked. List the cases with special rules. Leave the calculation for review; do not pay anything.",
+            "suggestion": "Prepare the profit-sharing (PTU) calculation"
+          },
+          "pt": {
+            "text": "Prepare o cálculo da participação nos lucros (PTU) por pessoa: renda tributável, teto por trabalhador e dias trabalhados. Liste os casos com regras especiais. Deixe o cálculo para revisão; não pague nada.",
+            "suggestion": "Prepare o cálculo da participação nos lucros (PTU)"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.siltra_red",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": -2,
+        "roll": "back"
+      },
+      "cadence": "monthly",
+      "legal": true,
+      "source": "Tesorería General de la Seguridad Social, sistema RED; informe de negocio 2026-12-13",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Confirma con tu gestoría laboral: el cierre exacto y las excepciones de cada mes los publica la Seguridad Social.",
+        "en": "Confirm with your payroll advisor: the exact close and each month's exceptions are published by Social Security.",
+        "pt": "Confirme com seu assessor trabalhista: o fechamento exato e as exceções de cada mês são publicados pela Seguridade Social."
+      },
+      "i18n": {
+        "es": {
+          "title": "Cotización a la Seguridad Social por RED/SILTRA",
+          "note": "Cierre a las 23:59 del penúltimo día natural del mes."
+        },
+        "en": {
+          "title": "Social Security contributions through RED/SILTRA",
+          "note": "Closes at 23:59 on the penultimate calendar day of the month."
+        },
+        "pt": {
+          "title": "Contribuição à Seguridade Social por RED/SILTRA",
+          "note": "Fecha às 23:59 do penúltimo dia corrido do mês."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Nómina",
+        "i18n": {
+          "es": {
+            "text": "Prepara la liquidación de cotizaciones del mes para el sistema RED/SILTRA: bases por persona, altas y bajas del mes y diferencias frente a la nómina. Deja el fichero para revisión; no lo envíes.",
+            "suggestion": "Prepara la cotización del mes para RED/SILTRA"
+          },
+          "en": {
+            "text": "Prepare the month's contribution settlement for RED/SILTRA: bases per person, the month's hires and exits and differences against payroll. Leave the file for review; do not send it.",
+            "suggestion": "Prepare this month's contributions for RED/SILTRA"
+          },
+          "pt": {
+            "text": "Prepare a liquidação de contribuições do mês para o RED/SILTRA: bases por pessoa, admissões e desligamentos do mês e diferenças frente à folha. Deixe o arquivo para revisão; não o envie.",
+            "suggestion": "Prepare a contribuição do mês para o RED/SILTRA"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.eval_launch",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 1,
+        "months": [
+          10
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "confirm": {
+        "es": "Las fechas del ciclo de evaluación son una propuesta (no hay norma): ajústalas a tu calendario.",
+        "en": "The review-cycle dates are a proposal (there is no rule): adjust them to your calendar.",
+        "pt": "As datas do ciclo de avaliação são uma proposta (não há norma): ajuste ao seu calendário."
+      },
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Lanzamiento de la evaluación anual",
+          "note": "Ciclo anual de desempeño y clima."
+        },
+        "en": {
+          "title": "Annual review launch",
+          "note": "Annual performance and climate cycle."
+        },
+        "pt": {
+          "title": "Lançamento da avaliação anual",
+          "note": "Ciclo anual de desempenho e clima."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Evaluaciones",
+        "i18n": {
+          "es": {
+            "text": "Prepara el lanzamiento de la evaluación anual de desempeño: calendario, formularios por nivel, lista de personas evaluadas y evaluadores y el mensaje de convocatoria. La decisión sobre cada persona la toma siempre una persona.",
+            "suggestion": "Prepara el lanzamiento de la evaluación anual"
+          },
+          "en": {
+            "text": "Prepare the launch of the annual performance review: calendar, forms by level, list of people reviewed and reviewers and the invitation message. The decision about each person is always taken by a person.",
+            "suggestion": "Prepare the launch of the annual review"
+          },
+          "pt": {
+            "text": "Prepare o lançamento da avaliação anual de desempenho: calendário, formulários por nível, lista de avaliados e avaliadores e a mensagem de convocação. A decisão sobre cada pessoa é sempre tomada por uma pessoa.",
+            "suggestion": "Prepare o lançamento da avaliação anual"
+          }
+        }
+      }
+    },
+    {
+      "id": "hr.eval_close",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 30,
+        "months": [
+          11
+        ],
+        "roll": "back"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre de la evaluación anual",
+          "note": "Resumen de resultados para calibración."
+        },
+        "en": {
+          "title": "Annual review close",
+          "note": "Results summary for calibration."
+        },
+        "pt": {
+          "title": "Encerramento da avaliação anual",
+          "note": "Resumo dos resultados para calibração."
+        }
+      },
+      "task": {
+        "agent_role": "hr",
+        "offset_bdays": -3,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Evaluaciones",
+        "i18n": {
+          "es": {
+            "text": "Resume los resultados de la evaluación anual por equipo: avance de respuestas, distribución y los casos que necesitan calibración. No propongas decisiones sobre personas: deja los datos para la reunión.",
+            "suggestion": "Resume los resultados de la evaluación anual"
+          },
+          "en": {
+            "text": "Summarise the annual review results by team: response progress, distribution and the cases needing calibration. Do not propose decisions about people: leave the data for the meeting.",
+            "suggestion": "Summarise the annual review results"
+          },
+          "pt": {
+            "text": "Resuma os resultados da avaliação anual por equipe: andamento das respostas, distribuição e os casos que precisam de calibração. Não proponha decisões sobre pessoas: deixe os dados para a reunião.",
+            "suggestion": "Resuma os resultados da avaliação anual"
+          }
+        }
+      }
+    }
+  ]
+}

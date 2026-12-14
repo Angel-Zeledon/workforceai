@@ -34,7 +34,7 @@ from .models import (
 
 if TYPE_CHECKING:  # avoid a circular import (estimate.py imports engine.py)
     from .estimate import EstimateRequest, EstimateResponse
-    from .models import SplitRequest, SplitResponse
+    from .models import OCRResponse, SplitRequest, SplitResponse
 
 log = logging.getLogger("agent_runtime")
 
@@ -195,6 +195,15 @@ class AgentEngine(abc.ABC):
         return ChatReplyResponse(text=text, kind=kind, consult=consult,
                                  usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0,
                                              cost_usd=0.0, duration_ms=0))
+
+    async def ocr(self, req) -> "OCRResponse":
+        """Structured OCR (simulation): deterministic, no model looks at the pages."""
+        from .models import OCRPage, OCRResponse, Usage
+        from .vision import prepare_images, sim_ocr_pages
+
+        imgs, _ = prepare_images(req.images)
+        return OCRResponse(pages=[OCRPage.model_validate(p) for p in sim_ocr_pages(imgs)],
+                           usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))
 
     async def summarize(self, req: SummarizeRequest) -> SummarizeResponse:
         """Slash commands: compact / meeting conclusion / daily summary. Default: deterministic extractive summary."""

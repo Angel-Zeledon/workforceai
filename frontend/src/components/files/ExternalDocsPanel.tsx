@@ -2,13 +2,62 @@
 import { useEffect, useState } from "react";
 import { useT, fmtDateTime } from "@/lib/i18n";
 import { extdocsApi } from "@/lib/extdocsApi";
-import { safeLink, type ExtDoc } from "@/lib/extdocsLogic";
+import { consentResult, safeLink, type ExtDoc, type ExtPerson } from "@/lib/extdocsLogic";
 import { snippetParts } from "@/lib/docsearch";
 
 /** Read-only list of what the person can open in the company's Microsoft 365 and Google Drive (nothing is copied here).
  *  The server answers only with documents the person can already open at the source; each one opens there. Not shown
  *  when no source is connected or the list cannot be read. */
+/** «Mi cuenta»: each person can connect their own Microsoft or Google account so the source itself answers with what
+ *  they can open. Shown only for sources the company set up for it. */
+function MyAccounts() {
+  const { t } = useT();
+  const [mine, setMine] = useState<ExtPerson[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    extdocsApi.me().then(setMine).catch(() => setMine([]));
+    const r = consentResult(new URLSearchParams(window.location.search).get("cuenta"));
+    if (r) setMsg({ ok: r === "conectada", text: t(`drives.me.result.${r}`) });
+  }, [t]);
+  if (mine.length === 0) return null;
+  const go = async (p: ExtPerson) => {
+    setBusy(true); setMsg(null);
+    try {
+      if (p.connected) setMine(await extdocsApi.meOff(p.provider));
+      else { const url = await extdocsApi.meStart(p.provider); if (url) window.location.assign(url); }
+    } catch { setMsg({ ok: false, text: t("drives.err.failed") }); } finally { setBusy(false); }
+  };
+  return (
+    <section data-testid="drives-me" className="mt-6">
+      <h2 className="text-[13px] font-semibold text-ink">{t("drives.me.title")}</h2>
+      <p className="text-[11.5px] text-mute">{t("drives.me.help")}</p>
+      <ul className="mt-2 space-y-2">
+        {mine.map((p) => (
+          <li key={p.provider} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-panel px-3 py-2">
+            <div className="min-w-0 text-[12.5px]">
+              <div className="font-medium text-ink">{t(`drives.${p.provider}.name`)}</div>
+              <div className="text-[11.5px] text-mute">
+                {p.connected ? t("drives.me.connected", { account: p.account ?? "" }) : t(p.required ? "drives.me.required" : "drives.me.notConnected")}
+              </div>
+            </div>
+            <button type="button" disabled={busy} data-testid={`drives-me-${p.provider}`} onClick={() => void go(p)}
+              className="min-h-9 rounded-lg border border-line-strong px-3 text-[12px] font-semibold text-ink2 hover:border-accent disabled:opacity-60">
+              {t(p.connected ? "drives.me.disconnect" : "drives.me.connect")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-[12px] font-medium ${msg.ok ? "text-emerald-700" : "text-err"}`}>{msg.text}</p>}
+    </section>
+  );
+}
+
 export function ExternalDocsPanel() {
+  return (<><MyAccounts /><DocsList /></>);
+}
+
+function DocsList() {
   const { t } = useT();
   const [connected, setConnected] = useState(false);
   const [docs, setDocs] = useState<ExtDoc[]>([]);

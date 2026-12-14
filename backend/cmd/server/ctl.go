@@ -29,6 +29,8 @@ import (
 //	server ctl audit-verify     [-org ID | -all] [-anchor-seq N -anchor-hash H]
 //	server ctl audit-verify     -file export.jsonl [-strict]
 //	server ctl objects-to-s3    [-org ID] [-dry-run] [-delete] [-batch N]
+//	server ctl evidence-keygen | evidence-export -period A..B | evidence-verify -file F   (evidence.go)
+//	server ctl incident-open | incident-update | incident-list                            (public status page, evidence.go)
 //
 // objects-to-s3 copies the file bytes kept in Postgres (drive_objects, PDF blobs) to the
 // S3-compatible store of S3_*, verifying every copy; -delete then removes the Postgres copies
@@ -45,6 +47,9 @@ func runCtl(log *slog.Logger, args []string) error {
 		return errors.New("usage: server ctl freeze|lockdown|release|audit-verify|objects-to-s3 [-org ID] [-reason TEXT]")
 	}
 	cmd := strings.ToLower(args[0])
+	if strings.HasPrefix(cmd, "evidence-") || strings.HasPrefix(cmd, "incident-") {
+		return runCtlEvidence(log, cmd, args[1:])
+	}
 	if cmd == "contract-set" || cmd == "contract-show" {
 		return runCtlContract(log, cmd, args[1:])
 	}

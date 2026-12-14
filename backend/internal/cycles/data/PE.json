@@ -1,0 +1,203 @@
+{
+  "schema": "aiw.business_calendar/1",
+  "country": "PE",
+  "name": {
+    "es": "Perú",
+    "en": "Peru",
+    "pt": "Peru"
+  },
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "status": "preliminary",
+  "timezone": "America/Lima",
+  "weekend": [
+    6,
+    0
+  ],
+  "sources": [
+    {
+      "label": "Decreto Legislativo 713 y leyes posteriores que añaden feriados (7 de junio, 23 de julio, 6 de agosto, 9 de diciembre)"
+    }
+  ],
+  "confirm": {
+    "es": "Calendario preliminar por regla; el Gobierno declara cada año días no laborables compensables. Confirma con tu asesor laboral y contable.",
+    "en": "Preliminary calendar by rule; the government declares compensable non-working days every year. Confirm with your labour and accounting advisor.",
+    "pt": "Calendário preliminar por regra; o governo declara a cada ano dias não úteis compensáveis. Confirme com seu assessor trabalhista e contábil."
+  },
+  "holidays": [
+    {
+      "id": "new_year",
+      "name": {
+        "es": "Año Nuevo",
+        "en": "New Year's Day",
+        "pt": "Ano Novo"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "holy_thursday",
+      "name": {
+        "es": "Jueves Santo",
+        "en": "Maundy Thursday",
+        "pt": "Quinta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -3
+    },
+    {
+      "id": "good_friday",
+      "name": {
+        "es": "Viernes Santo",
+        "en": "Good Friday",
+        "pt": "Sexta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -2
+    },
+    {
+      "id": "labor",
+      "name": {
+        "es": "Día del Trabajo",
+        "en": "Labour Day",
+        "pt": "Dia do Trabalho"
+      },
+      "type": "fixed",
+      "month": 5,
+      "day": 1
+    },
+    {
+      "id": "pe_flag",
+      "name": {
+        "es": "Batalla de Arica y Día de la Bandera",
+        "en": "Battle of Arica and Flag Day",
+        "pt": "Batalha de Arica e Dia da Bandeira"
+      },
+      "type": "fixed",
+      "month": 6,
+      "day": 7
+    },
+    {
+      "id": "pe_peter",
+      "name": {
+        "es": "San Pedro y San Pablo",
+        "en": "Saints Peter and Paul",
+        "pt": "São Pedro e São Paulo"
+      },
+      "type": "fixed",
+      "month": 6,
+      "day": 29
+    },
+    {
+      "id": "pe_airforce",
+      "name": {
+        "es": "Día de la Fuerza Aérea del Perú",
+        "en": "Air Force Day",
+        "pt": "Dia da Força Aérea do Peru"
+      },
+      "type": "fixed",
+      "month": 7,
+      "day": 23
+    },
+    {
+      "id": "pe_independence",
+      "name": {
+        "es": "Fiestas Patrias",
+        "en": "Independence Day",
+        "pt": "Dia da Independência"
+      },
+      "type": "fixed",
+      "month": 7,
+      "day": 28
+    },
+    {
+      "id": "pe_independence2",
+      "name": {
+        "es": "Fiestas Patrias (segundo día)",
+        "en": "Independence Day (second day)",
+        "pt": "Dia da Independência (segundo dia)"
+      },
+      "type": "fixed",
+      "month": 7,
+      "day": 29
+    },
+    {
+      "id": "pe_junin",
+      "name": {
+        "es": "Batalla de Junín",
+        "en": "Battle of Junín",
+        "pt": "Batalha de Junín"
+      },
+      "type": "fixed",
+      "month": 8,
+      "day": 6
+    },
+    {
+      "id": "pe_rose",
+      "name": {
+        "es": "Santa Rosa de Lima",
+        "en": "Saint Rose of Lima",
+        "pt": "Santa Rosa de Lima"
+      },
+      "type": "fixed",
+      "month": 8,
+      "day": 30
+    },
+    {
+      "id": "pe_angamos",
+      "name": {
+        "es": "Combate de Angamos",
+        "en": "Battle of Angamos",
+        "pt": "Combate de Angamos"
+      },
+      "type": "fixed",
+      "month": 10,
+      "day": 8
+    },
+    {
+      "id": "all_saints",
+      "name": {
+        "es": "Todos los Santos",
+        "en": "All Saints' Day",
+        "pt": "Todos os Santos"
+      },
+      "type": "fixed",
+      "month": 11,
+      "day": 1
+    },
+    {
+      "id": "immaculate",
+      "name": {
+        "es": "Inmaculada Concepción",
+        "en": "Immaculate Conception",
+        "pt": "Imaculada Conceição"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 8
+    },
+    {
+      "id": "pe_ayacucho",
+      "name": {
+        "es": "Batalla de Ayacucho",
+        "en": "Battle of Ayacucho",
+        "pt": "Batalha de Ayacucho"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 9
+    },
+    {
+      "id": "christmas",
+      "name": {
+        "es": "Navidad",
+        "en": "Christmas Day",
+        "pt": "Natal"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 25
+    }
+  ]
+}

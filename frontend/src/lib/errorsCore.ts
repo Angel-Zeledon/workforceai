@@ -93,6 +93,8 @@ export const CODE_PHRASE: Record<string, string> = {
   position_full: "position_full", capacity_below_occupants: "capacity_below", limits_only_down: "limits_only_down", lower_only: "lower_only", agent_edit_forbidden: "agent_edit_forbidden",
   // evidence for raising autonomy
   not_independent: "not_independent", rubber_stamp: "rubber_stamp", not_decided: "not_decided", system_decision: "not_decided", already_a_case: "already_a_case",
+  // department calendar (cycles)
+  cycles_no_zone: "cycles_no_zone", cycles_bad_country: "cycles_bad_place", cycles_bad_region: "cycles_bad_place", cycles_bad_zone: "cycles_bad_place", cycles_bad_profession: "cycles_bad_place", cycles_bad_extra: "cycles_bad_extra", cycles_no_event: "cycles_no_event", cycles_no_task: "cycles_no_event", cycles_not_active: "cycles_no_event", cycles_bad_agent: "cycles_bad_agent", cycles_too_many: "cycles_too_many", cycles_bad_hour: "cycles_invalid", cycles_bad_instruction: "cycles_invalid", cycles_bad_offset: "cycles_invalid",
   // offices and people
   dept_not_in_wave: "dept_not_in_wave", data_policy_blocked: "data_policy_blocked", pilot_access: "pilot_access", pilot_owner_only: "pilot_owner_only", pilot_confirm_name: "pilot_confirm_name", pilot_delete_blocked: "pilot_delete_blocked",   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",

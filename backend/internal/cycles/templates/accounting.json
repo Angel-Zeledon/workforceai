@@ -1,0 +1,807 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "accounting",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "close.d1",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 1
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre, día hábil 1: corte y provisiones",
+          "note": "Primer día hábil del mes: corte de operaciones y provisiones del mes anterior."
+        },
+        "en": {
+          "title": "Close, business day 1: cut-off and accruals",
+          "note": "First business day of the month: cut-off and accruals for the previous month."
+        },
+        "pt": {
+          "title": "Fechamento, dia útil 1: corte e provisões",
+          "note": "Primeiro dia útil do mês: corte das operações e provisões do mês anterior."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Cierre",
+        "i18n": {
+          "es": {
+            "text": "Es el día hábil 1 del cierre. Prepara el corte de {{mes_anterior}}: facturas y gastos recibidos pendientes de registrar, provisiones del mes y una lista de lo que falta para poder cerrar, con responsable de cada punto.",
+            "suggestion": "Prepara el corte y las provisiones de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "It is business day 1 of the close. Prepare the {{mes_anterior}} cut-off: invoices and expenses received but not yet booked, the month's accruals and a list of what is missing to close, with an owner for each item.",
+            "suggestion": "Prepare the cut-off and accruals for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "É o dia útil 1 do fechamento. Prepare o corte de {{mes_anterior}}: faturas e despesas recebidas ainda não lançadas, provisões do mês e uma lista do que falta para fechar, com responsável por item.",
+            "suggestion": "Prepare o corte e as provisões de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "close.d2",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre, día hábil 2: conciliación bancaria",
+          "note": "Concilia los bancos del mes anterior con el mayor."
+        },
+        "en": {
+          "title": "Close, business day 2: bank reconciliation",
+          "note": "Reconcile last month's bank statements with the ledger."
+        },
+        "pt": {
+          "title": "Fechamento, dia útil 2: conciliação bancária",
+          "note": "Concilie os bancos do mês anterior com o razão."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Cierre",
+        "i18n": {
+          "es": {
+            "text": "Es el día hábil 2 del cierre. Concilia los extractos bancarios de {{mes_anterior}} con el mayor: partidas que no cuadran, diferencia total y qué documento falta para cerrar cada una.",
+            "suggestion": "Concilia bancos de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "It is business day 2 of the close. Reconcile the {{mes_anterior}} bank statements with the ledger: items that do not match, total difference and which document is missing for each.",
+            "suggestion": "Reconcile bank accounts for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "É o dia útil 2 do fechamento. Concilie os extratos bancários de {{mes_anterior}} com o razão: itens que não conferem, diferença total e qual documento falta em cada um.",
+            "suggestion": "Concilie os bancos de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "close.d3",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre, día hábil 3: cuentas por cobrar y por pagar",
+          "note": "Antigüedad de saldos y cruce con el auxiliar."
+        },
+        "en": {
+          "title": "Close, business day 3: receivables and payables",
+          "note": "Aging of balances and tie-out with the subledger."
+        },
+        "pt": {
+          "title": "Fechamento, dia útil 3: contas a receber e a pagar",
+          "note": "Aging de saldos e cruzamento com o auxiliar."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Cierre",
+        "i18n": {
+          "es": {
+            "text": "Es el día hábil 3 del cierre. Prepara la antigüedad de cuentas por cobrar y por pagar de {{mes_anterior}} y cruza cada saldo con su auxiliar. Marca las diferencias y los saldos vencidos de más de 60 días.",
+            "suggestion": "Prepara la antigüedad de cuentas por cobrar y por pagar de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "It is business day 3 of the close. Prepare the receivables and payables aging for {{mes_anterior}} and tie each balance to its subledger. Flag the differences and the balances over 60 days.",
+            "suggestion": "Prepare the receivables and payables aging for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "É o dia útil 3 do fechamento. Prepare o aging de contas a receber e a pagar de {{mes_anterior}} e cruze cada saldo com seu auxiliar. Marque as diferenças e os saldos vencidos há mais de 60 dias.",
+            "suggestion": "Prepare o aging de contas a receber e a pagar de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "close.d4",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 4
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre, día hábil 4: ajustes y variaciones",
+          "note": "Asientos de ajuste y variaciones contra presupuesto."
+        },
+        "en": {
+          "title": "Close, business day 4: adjustments and variances",
+          "note": "Adjusting entries and variances against budget."
+        },
+        "pt": {
+          "title": "Fechamento, dia útil 4: ajustes e variações",
+          "note": "Lançamentos de ajuste e variações contra o orçamento."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Cierre",
+        "i18n": {
+          "es": {
+            "text": "Es el día hábil 4 del cierre. Propón los asientos de ajuste de {{mes_anterior}} (sin registrarlos) y compara real contra presupuesto: las 10 variaciones mayores con su explicación para que una persona las revise.",
+            "suggestion": "Compara real contra presupuesto de {{mes_anterior}} y explica las 10 variaciones mayores"
+          },
+          "en": {
+            "text": "It is business day 4 of the close. Propose the {{mes_anterior}} adjusting entries (do not book them) and compare actual against budget: the 10 largest variances with an explanation for a person to review.",
+            "suggestion": "Compare actual against budget for {{mes_anterior}} and explain the 10 largest variances"
+          },
+          "pt": {
+            "text": "É o dia útil 4 do fechamento. Proponha os lançamentos de ajuste de {{mes_anterior}} (sem registrá-los) e compare realizado contra orçamento: as 10 maiores variações com explicação para uma pessoa revisar.",
+            "suggestion": "Compare realizado contra orçamento de {{mes_anterior}} e explique as 10 maiores variações"
+          }
+        }
+      }
+    },
+    {
+      "id": "close.d5",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 5
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre, día hábil 5: estados financieros preliminares",
+          "note": "Borrador de estados financieros y lista de pendientes para cerrar."
+        },
+        "en": {
+          "title": "Close, business day 5: preliminary financial statements",
+          "note": "Draft statements and checklist of what is left to close."
+        },
+        "pt": {
+          "title": "Fechamento, dia útil 5: demonstrações preliminares",
+          "note": "Rascunho das demonstrações e lista do que falta para fechar."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Cierre",
+        "i18n": {
+          "es": {
+            "text": "Es el día hábil 5 del cierre. Arma el borrador de estados financieros de {{mes_anterior}} y una lista de verificación del cierre con el estado de cada paso. Deja claro qué debe firmar el responsable antes de cerrar el periodo.",
+            "suggestion": "Arma el borrador de estados financieros de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "It is business day 5 of the close. Build the draft {{mes_anterior}} financial statements and a close checklist with the status of each step. Make clear what the owner must sign before the period closes.",
+            "suggestion": "Build the draft financial statements for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "É o dia útil 5 do fechamento. Monte o rascunho das demonstrações financeiras de {{mes_anterior}} e uma lista de verificação do fechamento com o status de cada etapa. Deixe claro o que o responsável deve assinar antes de fechar o período.",
+            "suggestion": "Monte o rascunho das demonstrações financeiras de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "mx.provisionales_17",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 17,
+        "roll": "forward"
+      },
+      "cadence": "monthly",
+      "legal": true,
+      "source": "LISR art. 14; LIVA art. 5-D; CFF art. 12 (si el día es inhábil, pasa al siguiente hábil)",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "El informe de negocio respalda esto con blogs fiscales, no con el texto oficial: confirma con tu contador o con el calendario del SAT del año.",
+        "en": "The business review backs this with tax blogs, not the official text: confirm with your accountant or the year's SAT calendar.",
+        "pt": "O relatório de negócios sustenta isto com blogs fiscais, não com o texto oficial: confirme com seu contador ou com o calendário do SAT do ano."
+      },
+      "i18n": {
+        "es": {
+          "title": "Pagos provisionales de ISR e IVA y declaración mensual (día 17)",
+          "note": "Hasta el día 17 del mes siguiente; si es inhábil pasa al siguiente día hábil."
+        },
+        "en": {
+          "title": "Provisional ISR and VAT payments and monthly return (the 17th)",
+          "note": "Due by the 17th of the following month; if it is a non-business day it moves to the next business day."
+        },
+        "pt": {
+          "title": "Pagamentos provisórios de ISR e IVA e declaração mensal (dia 17)",
+          "note": "Até o dia 17 do mês seguinte; se for dia não útil passa ao próximo dia útil."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el precálculo de los pagos provisionales de ISR e IVA de {{mes_anterior}}: base, acreditamientos, saldos a favor y el importe estimado a pagar. No presentes nada: deja el papel de trabajo para que lo revise y lo presente la persona responsable.",
+            "suggestion": "Prepara el precálculo de ISR e IVA de {{mes_anterior}} (vence el 17)"
+          },
+          "en": {
+            "text": "Prepare the pre-calculation of the {{mes_anterior}} provisional ISR and VAT payments: base, credits, balances in favour and the estimated amount due. Do not file anything: leave the working paper for the person in charge to review and file.",
+            "suggestion": "Prepare the ISR and VAT pre-calculation for {{mes_anterior}} (due on the 17th)"
+          },
+          "pt": {
+            "text": "Prepare o pré-cálculo dos pagamentos provisórios de ISR e IVA de {{mes_anterior}}: base, créditos, saldos a favor e o valor estimado a pagar. Não apresente nada: deixe o papel de trabalho para a pessoa responsável revisar e apresentar.",
+            "suggestion": "Prepare o pré-cálculo de ISR e IVA de {{mes_anterior}} (vence dia 17)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mx.diot",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 17,
+        "roll": "forward"
+      },
+      "cadence": "monthly",
+      "legal": true,
+      "source": "Regla de la miscelánea fiscal sobre la DIOT; informe de negocio 2026-12-13, sección 2.3",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Sin verificar en el texto vigente: las fuentes consultadas dicen día 17, pero la fecha de la DIOT ha cambiado antes. Confirma con tu contador.",
+        "en": "Not verified in the current text: the sources say the 17th, but the DIOT date has changed before. Confirm with your accountant.",
+        "pt": "Não verificado no texto vigente: as fontes dizem dia 17, mas a data da DIOT já mudou antes. Confirme com seu contador."
+      },
+      "i18n": {
+        "es": {
+          "title": "DIOT (día 17)",
+          "note": "Declaración informativa de operaciones con terceros del mes anterior."
+        },
+        "en": {
+          "title": "DIOT (the 17th)",
+          "note": "Informative return of operations with third parties for the previous month."
+        },
+        "pt": {
+          "title": "DIOT (dia 17)",
+          "note": "Declaração informativa de operações com terceiros do mês anterior."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara la DIOT de {{mes_anterior}} a partir de las facturas y pagos del mes: lista de proveedores, base e IVA por tasa, y las operaciones que no tienen CFDI o complemento de pago. Deja el archivo para revisión; no lo presentes.",
+            "suggestion": "Prepara la DIOT de {{mes_anterior}} (vence el 17)"
+          },
+          "en": {
+            "text": "Prepare the {{mes_anterior}} DIOT from the month's invoices and payments: supplier list, base and VAT by rate, and the operations with no CFDI or payment complement. Leave the file for review; do not file it.",
+            "suggestion": "Prepare the DIOT for {{mes_anterior}} (due on the 17th)"
+          },
+          "pt": {
+            "text": "Prepare a DIOT de {{mes_anterior}} a partir das faturas e pagamentos do mês: lista de fornecedores, base e IVA por alíquota, e as operações sem CFDI ou complemento de pagamento. Deixe o arquivo para revisão; não o apresente.",
+            "suggestion": "Prepare a DIOT de {{mes_anterior}} (vence dia 17)"
+          }
+        }
+      }
+    },
+    {
+      "id": "mx.complemento_pago",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 5,
+        "roll": "forward"
+      },
+      "cadence": "monthly",
+      "legal": true,
+      "source": "Regla de la miscelánea fiscal sobre el complemento de pago (CFDI 4.0)",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Las fuentes recientes dicen día 5 del mes siguiente y algunos blogs aún dicen día 10: confirma con tu asesor antes de depender de esta fecha.",
+        "en": "Recent sources say the 5th of the following month and some blogs still say the 10th: confirm with your advisor before relying on this date.",
+        "pt": "As fontes recentes dizem dia 5 do mês seguinte e alguns blogs ainda dizem dia 10: confirme com seu assessor antes de depender desta data."
+      },
+      "i18n": {
+        "es": {
+          "title": "Complementos de pago pendientes (día 5)",
+          "note": "Los recibos de pago de los cobros del mes anterior."
+        },
+        "en": {
+          "title": "Pending payment complements (the 5th)",
+          "note": "The payment receipts for last month's collections."
+        },
+        "pt": {
+          "title": "Complementos de pagamento pendentes (dia 5)",
+          "note": "Os recibos de pagamento dos recebimentos do mês anterior."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -1,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Revisa los cobros de {{mes_anterior}} de facturas emitidas en parcialidades o a crédito (PPD) y lista los que aún no tienen complemento de pago emitido, con cliente, folio e importe.",
+            "suggestion": "Lista los cobros de {{mes_anterior}} que no tienen complemento de pago"
+          },
+          "en": {
+            "text": "Review {{mes_anterior}} collections on invoices issued on credit (PPD) and list those without an issued payment complement, with customer, number and amount.",
+            "suggestion": "List the {{mes_anterior}} collections that have no payment complement"
+          },
+          "pt": {
+            "text": "Revise os recebimentos de {{mes_anterior}} de faturas emitidas a prazo (PPD) e liste os que ainda não têm complemento de pagamento emitido, com cliente, número e valor.",
+            "suggestion": "Liste os recebimentos de {{mes_anterior}} sem complemento de pagamento"
+          }
+        }
+      }
+    },
+    {
+      "id": "mx.contabilidad_electronica",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 3,
+        "roll": "forward"
+      },
+      "cadence": "monthly",
+      "legal": true,
+      "source": "Resolución miscelánea fiscal, contabilidad electrónica; informe de negocio 2026-12-13, sección 2.3",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "La fuente consultada solo dice «segundo mes posterior»: el día 3 de esta fecha viene de la práctica común y no está verificado. Confirma con tu contador.",
+        "en": "The source only says «second month after»: the 3rd comes from common practice and is not verified. Confirm with your accountant.",
+        "pt": "A fonte consultada diz apenas «segundo mês posterior»: o dia 3 vem da prática comum e não está verificado. Confirme com seu contador."
+      },
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Contabilidad electrónica (balanza mensual)",
+          "note": "Se envía en el segundo mes posterior al que corresponde."
+        },
+        "en": {
+          "title": "Electronic accounting (monthly trial balance)",
+          "note": "Sent in the second month after the one it covers."
+        },
+        "pt": {
+          "title": "Contabilidade eletrônica (balancete mensal)",
+          "note": "É enviada no segundo mês posterior ao que corresponde."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara la balanza de comprobación del periodo que toca enviar este mes (el de hace dos meses) y revisa que el catálogo de cuentas coincida con el código agrupador del SAT. Lista las cuentas sin código y las diferencias contra el mayor.",
+            "suggestion": "Prepara la balanza de contabilidad electrónica que toca enviar este mes"
+          },
+          "en": {
+            "text": "Prepare the trial balance of the period due this month (the one from two months ago) and check that the chart of accounts matches the SAT grouping code. List accounts without a code and differences against the ledger.",
+            "suggestion": "Prepare the electronic-accounting trial balance due this month"
+          },
+          "pt": {
+            "text": "Prepare o balancete do período que deve ser enviado este mês (o de dois meses atrás) e confira se o plano de contas coincide com o código agrupador do SAT. Liste as contas sem código e as diferenças contra o razão.",
+            "suggestion": "Prepare o balancete de contabilidade eletrônica que deve ser enviado este mês"
+          }
+        }
+      }
+    },
+    {
+      "id": "mx.declaracion_anual_pm",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 31,
+        "months": [
+          3
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": true,
+      "source": "LISR (declaración anual de personas morales); no está en el informe de negocio",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Esta fecha no viene del informe de negocio: la conocemos por el texto de la ley, pero confírmala con tu contador cada año.",
+        "en": "This date is not from the business review: we know it from the text of the law, but confirm it with your accountant every year.",
+        "pt": "Esta data não vem do relatório de negócios: a conhecemos pelo texto da lei, mas confirme com seu contador a cada ano."
+      },
+      "i18n": {
+        "es": {
+          "title": "Declaración anual de personas morales (31 de marzo)",
+          "note": "Del ejercicio fiscal anterior."
+        },
+        "en": {
+          "title": "Annual return for companies (31 March)",
+          "note": "For the previous tax year."
+        },
+        "pt": {
+          "title": "Declaração anual de pessoas jurídicas (31 de março)",
+          "note": "Do exercício fiscal anterior."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -10,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el expediente de la declaración anual del ejercicio anterior: papeles de trabajo del resultado fiscal, pérdidas por amortizar, pagos provisionales aplicados y deducciones sin comprobante. No presentes nada.",
+            "suggestion": "Prepara el expediente de la declaración anual (vence el 31 de marzo)"
+          },
+          "en": {
+            "text": "Prepare the file for the previous year's annual return: tax result working papers, losses to carry forward, provisional payments applied and deductions without a receipt. Do not file anything.",
+            "suggestion": "Prepare the annual return file (due on 31 March)"
+          },
+          "pt": {
+            "text": "Prepare o dossiê da declaração anual do exercício anterior: papéis de trabalho do resultado fiscal, perdas a amortizar, pagamentos provisórios aplicados e deduções sem comprovante. Não apresente nada.",
+            "suggestion": "Prepare o dossiê da declaração anual (vence em 31 de março)"
+          }
+        }
+      }
+    },
+    {
+      "id": "es.trim_111_115",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 20,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ],
+        "roll": "forward"
+      },
+      "cadence": "quarterly",
+      "legal": true,
+      "source": "Agencia Tributaria, calendario del contribuyente 2026 (plazos de presentación de autoliquidaciones)",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "El informe de negocio lo respalda con un blog; confirma el plazo y la domiciliación con el calendario de la Agencia Tributaria del año y con tu asesor.",
+        "en": "The business review backs it with a blog; confirm the deadline and direct debit with the Tax Agency calendar of the year and your advisor.",
+        "pt": "O relatório de negócios o sustenta com um blog; confirme o prazo e o débito direto com o calendário da Agência Tributária do ano e com seu assessor."
+      },
+      "i18n": {
+        "es": {
+          "title": "Modelos 111 y 115: retenciones del trimestre (día 20)",
+          "note": "Hasta el día 20 del mes siguiente al trimestre."
+        },
+        "en": {
+          "title": "Models 111 and 115: quarterly withholdings (the 20th)",
+          "note": "Due by the 20th of the month after the quarter."
+        },
+        "pt": {
+          "title": "Modelos 111 e 115: retenções do trimestre (dia 20)",
+          "note": "Até o dia 20 do mês seguinte ao trimestre."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara los modelos 111 (retenciones de trabajo y profesionales) y 115 (alquileres) del trimestre que acaba de cerrar: base, retención y perceptores. Cuadra los importes con el mayor y deja el borrador para revisión; no lo presentes.",
+            "suggestion": "Prepara los modelos 111 y 115 del trimestre {{trimestre}}"
+          },
+          "en": {
+            "text": "Prepare models 111 (employment and professional withholdings) and 115 (rents) for the quarter that just closed: base, withholding and payees. Tie the amounts to the ledger and leave the draft for review; do not file it.",
+            "suggestion": "Prepare models 111 and 115 for quarter {{trimestre}}"
+          },
+          "pt": {
+            "text": "Prepare os modelos 111 (retenções de trabalho e profissionais) e 115 (aluguéis) do trimestre que acabou de fechar: base, retenção e beneficiários. Confira os valores com o razão e deixe o rascunho para revisão; não o apresente.",
+            "suggestion": "Prepare os modelos 111 e 115 do trimestre {{trimestre}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "es.trim_303",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 20,
+        "months": [
+          4,
+          7,
+          10
+        ],
+        "roll": "forward"
+      },
+      "cadence": "quarterly",
+      "legal": true,
+      "source": "Agencia Tributaria, calendario del contribuyente 2026",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Las fuentes se contradicen para quien está en el SII (10 o 30 días) y no para el resto: confirma tu caso con tu asesor.",
+        "en": "Sources disagree for companies under the SII (10 or 30 days) and not for the rest: confirm your case with your advisor.",
+        "pt": "As fontes divergem para quem está no SII (10 ou 30 dias) e não para os demais: confirme seu caso com seu assessor."
+      },
+      "i18n": {
+        "es": {
+          "title": "Modelo 303: IVA trimestral (día 20)",
+          "note": "Primer a tercer trimestre; el cuarto trimestre vence el 30 de enero."
+        },
+        "en": {
+          "title": "Model 303: quarterly VAT (the 20th)",
+          "note": "Quarters one to three; the fourth quarter is due on 30 January."
+        },
+        "pt": {
+          "title": "Modelo 303: IVA trimestral (dia 20)",
+          "note": "Do primeiro ao terceiro trimestre; o quarto trimestre vence em 30 de janeiro."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el modelo 303 (IVA) del trimestre que acaba de cerrar: IVA repercutido y soportado por tipo, regularizaciones y resultado. Cruza con el libro de facturas y deja el borrador para revisión; no lo presentes.",
+            "suggestion": "Prepara el modelo 303 del trimestre {{trimestre}}"
+          },
+          "en": {
+            "text": "Prepare model 303 (VAT) for the quarter that just closed: output and input VAT by rate, adjustments and result. Cross-check with the invoice ledger and leave the draft for review; do not file it.",
+            "suggestion": "Prepare model 303 for quarter {{trimestre}}"
+          },
+          "pt": {
+            "text": "Prepare o modelo 303 (IVA) do trimestre que acabou de fechar: IVA repercutido e suportado por alíquota, regularizações e resultado. Cruze com o livro de faturas e deixe o rascunho para revisão; não o apresente.",
+            "suggestion": "Prepare o modelo 303 do trimestre {{trimestre}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "es.trim_303_q4",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 30,
+        "months": [
+          1
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": true,
+      "source": "Agencia Tributaria, calendario del contribuyente 2026; modelo 390 (resumen anual de IVA)",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha conocida por el texto de la norma y no por el informe de negocio: confirma cada año con la Agencia Tributaria.",
+        "en": "Date known from the text of the rule and not from the business review: confirm every year with the Tax Agency.",
+        "pt": "Data conhecida pelo texto da norma e não pelo relatório de negócios: confirme a cada ano com a Agência Tributária."
+      },
+      "i18n": {
+        "es": {
+          "title": "Modelo 303 del cuarto trimestre (30 de enero)",
+          "note": "El cuarto trimestre tiene el plazo más largo."
+        },
+        "en": {
+          "title": "Model 303 for the fourth quarter (30 January)",
+          "note": "The fourth quarter has the longest deadline."
+        },
+        "pt": {
+          "title": "Modelo 303 do quarto trimestre (30 de janeiro)",
+          "note": "O quarto trimestre tem o prazo mais longo."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -5,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el modelo 303 del cuarto trimestre y adelanta el resumen anual (modelo 390): cruza el IVA de los cuatro trimestres con el libro de facturas y señala las diferencias. Deja los borradores para revisión; no los presentes.",
+            "suggestion": "Prepara el modelo 303 del cuarto trimestre y el resumen anual"
+          },
+          "en": {
+            "text": "Prepare model 303 for the fourth quarter and the annual summary (model 390): cross-check the four quarters of VAT with the invoice ledger and point out differences. Leave the drafts for review; do not file them.",
+            "suggestion": "Prepare model 303 for the fourth quarter and the annual summary"
+          },
+          "pt": {
+            "text": "Prepare o modelo 303 do quarto trimestre e adiante o resumo anual (modelo 390): cruze o IVA dos quatro trimestres com o livro de faturas e aponte as diferenças. Deixe os rascunhos para revisão; não os apresente.",
+            "suggestion": "Prepare o modelo 303 do quarto trimestre e o resumo anual"
+          }
+        }
+      }
+    },
+    {
+      "id": "es.mod_190",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 31,
+        "months": [
+          1
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": true,
+      "source": "Agencia Tributaria, calendario del contribuyente 2026",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha conocida por el texto de la norma y no por el informe de negocio: confirma cada año con la Agencia Tributaria.",
+        "en": "Date known from the text of the rule and not from the business review: confirm every year with the Tax Agency.",
+        "pt": "Data conhecida pelo texto da norma e não pelo relatório de negócios: confirme a cada ano com a Agência Tributária."
+      },
+      "i18n": {
+        "es": {
+          "title": "Modelo 190: resumen anual de retenciones (31 de enero)",
+          "note": "Resumen anual de las retenciones de trabajo y profesionales."
+        },
+        "en": {
+          "title": "Model 190: annual withholding summary (31 January)",
+          "note": "Annual summary of employment and professional withholdings."
+        },
+        "pt": {
+          "title": "Modelo 190: resumo anual de retenções (31 de janeiro)",
+          "note": "Resumo anual das retenções de trabalho e profissionais."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": -5,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el modelo 190: resumen anual de retenciones por perceptor, cuadrado con los cuatro modelos 111 del año y con la nómina. Lista los perceptores con diferencias. No presentes nada.",
+            "suggestion": "Prepara el modelo 190 del año"
+          },
+          "en": {
+            "text": "Prepare model 190: the annual withholding summary by payee, tied to the year's four model 111 returns and to payroll. List payees with differences. Do not file anything.",
+            "suggestion": "Prepare this year's model 190"
+          },
+          "pt": {
+            "text": "Prepare o modelo 190: resumo anual de retenções por beneficiário, conferido com os quatro modelos 111 do ano e com a folha. Liste os beneficiários com diferenças. Não apresente nada.",
+            "suggestion": "Prepare o modelo 190 do ano"
+          }
+        }
+      }
+    },
+    {
+      "id": "es.sii",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": true,
+      "source": "Agencia Tributaria, preguntas frecuentes del SII",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Importante: el plazo es de 4 días NATURALES (sin contar sábados, domingos ni festivos nacionales según la Agencia Tributaria), no «4 días hábiles». Confirma con tu asesor cómo cuenta tu caso.",
+        "en": "Important: the deadline is 4 CALENDAR days (not counting Saturdays, Sundays or national holidays according to the Tax Agency), not «4 business days». Confirm with your advisor how your case counts.",
+        "pt": "Importante: o prazo é de 4 dias CORRIDOS (sem contar sábados, domingos nem feriados nacionais segundo a Agência Tributária), não «4 dias úteis». Confirme com seu assessor como seu caso conta."
+      },
+      "i18n": {
+        "es": {
+          "title": "SII: registrar las facturas en 4 días",
+          "note": "Cada factura se informa en 4 días; 8 si la expide el destinatario o un tercero."
+        },
+        "en": {
+          "title": "SII: report each invoice within 4 days",
+          "note": "Each invoice is reported within 4 days; 8 if issued by the recipient or a third party."
+        },
+        "pt": {
+          "title": "SII: informar cada fatura em 4 dias",
+          "note": "Cada fatura é informada em 4 dias; 8 se emitida pelo destinatário ou por um terceiro."
+        }
+      },
+      "task": {
+        "agent_role": "accounting",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Impuestos",
+        "i18n": {
+          "es": {
+            "text": "Lista las facturas emitidas y recibidas de los últimos 4 días hábiles que todavía no constan como enviadas al SII, con la fecha límite de cada una. Avisa de las que vencen mañana.",
+            "suggestion": "Lista las facturas que vencen su plazo del SII"
+          },
+          "en": {
+            "text": "List the issued and received invoices of the last 4 business days that are not yet recorded as sent to the SII, with each one's deadline. Warn about those due tomorrow.",
+            "suggestion": "List invoices whose SII deadline is close"
+          },
+          "pt": {
+            "text": "Liste as faturas emitidas e recebidas dos últimos 4 dias úteis que ainda não constam como enviadas ao SII, com o prazo de cada uma. Avise as que vencem amanhã.",
+            "suggestion": "Liste as faturas cujo prazo do SII está perto"
+          }
+        }
+      }
+    }
+  ]
+}

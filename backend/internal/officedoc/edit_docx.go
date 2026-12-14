@@ -33,7 +33,7 @@ var (
 	docxEmptyRu = `<w:r><w:t xml:space="preserve">`
 )
 
-func editDOCX(data []byte, ops []Op) ([]byte, *EditError) {
+func editDOCX(data []byte, ops []Op, o EditOptions) ([]byte, *EditError) {
 	if len(data) > maxDocxEditBytes {
 		return nil, &EditError{Code: CodeTooLarge, Msg: "the document is too large to edit"}
 	}
@@ -71,42 +71,80 @@ func editDOCX(data []byte, ops []Op) ([]byte, *EditError) {
 	if mainIdx < 0 {
 		return nil, &EditError{Code: CodeUnsupported, Msg: "this is not a Word document (no word/document.xml)"}
 	}
+	pk := newPkg()
+	for i, f := range zr.File {
+		if !safePartName(f.Name) {
+			return nil, &EditError{Code: CodeUnsupported, Msg: "the document could not be read safely"}
+		}
+		pk.set(f.Name, parts[i])
+	}
+	if ct, ok := pk.parts["[Content_Types].xml"]; ok && isMacroPkg(pk, string(ct)) {
+		return nil, &EditError{Code: CodeMacros, Msg: "files with macros (.docm) are not accepted"}
+	}
 	doc := string(parts[mainIdx])
+	rc := newRedCtx(doc, o)
 	for n, op := range ops {
 		i := n + 1
 		kind, _ := op.str("op")
+		tr := trackedOp(op, o)
 		var e *EditError
 		switch kind {
 		case "replace":
-			doc, e = docxReplace(doc, op, i)
+			if tr {
+				doc, e = rc.opReplace(doc, op, i, false)
+			} else {
+				doc, e = docxReplace(doc, op, i)
+			}
+		case "delete":
+			if tr {
+				doc, e = rc.opReplace(doc, op, i, true)
+			} else {
+				doc, e = docxReplace(doc, Op{"old": op["old"], "new": "", "count": op["count"]}, i)
+			}
+		case "insert_after", "insert_before":
+			if tr {
+				doc, e = rc.opInsert(doc, op, i, kind == "insert_after")
+			} else {
+				a, _ := op.str("anchor")
+				t, _ := op.str("text")
+				nw := a + t
+				if kind == "insert_before" {
+					nw = t + a
+				}
+				doc, e = docxReplace(doc, Op{"old": op["anchor"], "new": nw, "count": op["count"]}, i)
+			}
+		case "comment":
+			doc, e = rc.opComment(doc, op, i)
 		case "set_heading":
-			doc, e = docxSetHeading(doc, op, i)
+			if tr {
+				doc, e = rc.opSetHeading(doc, op, i, func() (string, *EditError) { return docxSetHeading(doc, op, i) })
+			} else {
+				doc, e = docxSetHeading(doc, op, i)
+			}
 		case "append_paragraph":
-			doc, e = docxAppend(doc, op, i)
+			if tr {
+				t, _ := op.str("text")
+				if strings.TrimSpace(t) == "" {
+					return nil, editBad(i, "append_paragraph needs text")
+				}
+				doc, e = rc.appendTracked(doc, t, i)
+			} else {
+				doc, e = docxAppend(doc, op, i)
+			}
 		default:
-			return nil, editBad(i, "unknown op %q for a docx file (replace, set_heading, append_paragraph)", kind)
+			return nil, editBad(i, "unknown op %q for a docx file (replace, delete, insert_after, insert_before, comment, set_heading, append_paragraph)", kind)
 		}
 		if e != nil {
 			return nil, e
 		}
 	}
-	parts[mainIdx] = []byte(doc)
-	var out bytes.Buffer
-	zw := zip.NewWriter(&out)
-	for i, f := range zr.File {
-		h := &zip.FileHeader{Name: f.Name, Method: zip.Deflate, Modified: f.Modified}
-		w, err := zw.CreateHeader(h)
-		if err != nil {
-			return nil, &EditError{Code: CodeInvalidResult, Msg: "could not write the document"}
-		}
-		if _, err := w.Write(parts[i]); err != nil {
-			return nil, &EditError{Code: CodeInvalidResult, Msg: "could not write the document"}
-		}
-	}
-	if err := zw.Close(); err != nil {
+	pk.parts[docxMainPart] = []byte(doc)
+	rc.writeComments(pk)
+	out, err := pk.bytes()
+	if err != nil {
 		return nil, &EditError{Code: CodeInvalidResult, Msg: "could not write the document"}
 	}
-	return out.Bytes(), nil
+	return out, nil
 }
 
 // ---- paragraph model ----

@@ -1,0 +1,238 @@
+{
+  "id": "traceability-and-audit",
+  "slug": {
+    "es": "trazabilidad-y-auditoria",
+    "en": "traceability-and-audit"
+  },
+  "related": [
+    "governance-and-approvals",
+    "security-model",
+    "configuration"
+  ],
+  "es": {
+    "title": "Trazabilidad y auditoría",
+    "metaTitle": "Trazabilidad, auditoría y exportación a SIEM",
+    "description": "Traza de sesión de cada pedido, registro de auditoría encadenado por hashes, un registro por ejecución, traceparent y envío al SIEM.",
+    "intro": "La plataforma deja tres niveles de evidencia: la traza de una conversación (qué pasó con un pedido), el registro de auditoría de la empresa (encadenado, verificable) y la exportación a los sistemas de seguridad de la empresa. Esta página explica qué guarda cada uno y cómo consultarlo.",
+    "sections": [
+      {
+        "h": "Traza de sesión",
+        "paras": [
+          "Para un pedido o conversación, la traza reúne quién lo pidió, qué agente lo tomó y por qué, cada llamada al modelo (modelo, tokens, costo, latencia), cada herramienta que el agente pidió con lo que decidió la política y lo que dijo la aprobación, los traspasos entre agentes y el entregable final. Solo lee lo que la plataforma ya guarda y el texto libre pasa por un filtro de datos personales antes de salir. Se guarda `TRACE_RETENTION_DAYS` días (30 por defecto)."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /requests/{id}/trace`",
+              "La traza de un pedido, paso a paso."
+            ],
+            [
+              "`GET /requests/{id}/trace/export`",
+              "La misma traza para descargar."
+            ],
+            [
+              "`GET /session-traces`",
+              "Lista de conversaciones que quien consulta puede ver, según su alcance (las suyas, las de su rama o las de toda la empresa)."
+            ]
+          ]
+        },
+        "note": "Cada traza indica con qué acceso se ve: propia, como responsable del departamento, como cumplimiento u otro. Un departamento privado no se abre por ser administrador (ver acceso excepcional en «Gobierno y aprobaciones»)."
+      },
+      {
+        "h": "Fuentes de cada entregable",
+        "paras": [
+          "Cada entregable registra las fuentes que la tarea realmente vio (archivos con su versión y huella, consultas a conexiones, memoria, informes previos y trabajos previos). Una cifra citada se comprueba contra lo leído: si la tarea nunca leyó esa fuente o el valor no coincide, la cifra se muestra como sin fuente verificable. Un entregable de tipo financiero sin ninguna fuente lleva el aviso «Sin fuentes» y puede ir firmado por quien lo revisó. El paquete de auditoría incluye `sources.json`."
+        ]
+      },
+      {
+        "h": "Registro de auditoría con cadena de hashes",
+        "paras": [
+          "Toda acción relevante (decisiones, cambios de reglas, accesos, creación de agentes) se anota en un registro por organización donde cada entrada incluye el hash de la anterior. Se puede consultar, exportar y verificar:"
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /audit`",
+              "Consulta con filtros (`actor`, `type`, `entity`, `request_id`, `from`, `to`)."
+            ],
+            [
+              "`GET /audit/export`",
+              "Exportación con `format` (incluye CSV)."
+            ],
+            [
+              "`GET /audit/verify`",
+              "Comprueba la cadena: huecos, hashes, encadenamiento y organización. Con `anchor_seq` y `anchor_hash` la contrasta además con un punto que la empresa haya guardado por su cuenta."
+            ]
+          ]
+        },
+        "warning": "La cadena detecta manipulación, pero no se firma ni se ancla en un tercero. Quien controle la base de datos y el código podría reescribirla entera."
+      },
+      {
+        "h": "Un registro completo por ejecución",
+        "paras": [
+          "Cada tarea escribe una entrada `execution.recorded` en la cadena: identificador de traza W3C, fecha, empresa, oficina, persona, agente con su versión de producción y su huella, hash de las entradas, documentos y memoria consultados, llamadas a herramientas (nombre, clase, decisión), aprobadores, hash y titular de la salida, y costo. Se ve en la sesión con su secuencia y hash de cadena y en el paquete de auditoría (`executions.json`).",
+          "La cabecera `traceparent` se envía al runtime y a las llamadas salientes de los conectores, de modo que la misma traza aparece en los registros de todos los sistemas que la respetan."
+        ]
+      },
+      {
+        "h": "Envío al SIEM",
+        "paras": [
+          "Cada empresa configura destinos (solo la función de administración de la plataforma, en Ajustes › «Registro de auditoría hacia tu SIEM»): OTLP/HTTP logs, syslog RFC 5424 sobre TLS en formato CEF, o un webhook HTTPS firmado con `X-AIWOS-Signature`.",
+          "El emisor lee la cadena en orden y guarda por destino un cursor que solo avanza cuando el destino confirma. Si el destino cae horas, al volver recibe todo lo pendiente sin huecos; la entrega es al menos una vez y cada lote lleva `X-AIWOS-Idempotency-Key` para descartar duplicados. Los reintentos esperan 5 s × 3^n con tope de 15 minutos. Antes de enviar cada página se verifica la cadena; si se detecta manipulación el destino pasa a «detenido: cadena alterada» y solo TI puede reanudarlo tras revisarlo.",
+          "Nunca salen secretos. Los datos personales van ocultos por defecto (o solo lo esencial, o el detalle completo), las credenciales del destino se guardan cifradas y no se pueden volver a ver, y se rechazan las direcciones internas. `SIEM_STREAM=off` desactiva el emisor en un despliegue."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /settings/siem`",
+              "Destinos, estado y atraso (entradas y antigüedad)."
+            ],
+            [
+              "`POST /settings/siem/sinks`",
+              "Crea un destino."
+            ],
+            [
+              "`PATCH`/`DELETE /settings/siem/sinks/{id}`",
+              "Cambia o quita un destino."
+            ],
+            [
+              "`POST /settings/siem/sinks/{id}/test`, `/resume`",
+              "Envía una prueba o reanuda un destino detenido."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Conservación y exportación",
+        "paras": [
+          "Cumplimiento fija la política de conservación y la retención legal (que impide borrar lo afectado), la conservación de documentos por tipo (con vista previa y registro de lo borrado) y la exportación del paquete de auditoría. La exportación de datos de una persona y su borrado se explican en «Protección de datos»."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Traceability and audit",
+    "metaTitle": "Traceability, audit and SIEM export",
+    "description": "Session trace of every request, hash-chained audit log, one record per execution, traceparent and SIEM streaming.",
+    "intro": "The platform leaves three levels of evidence: the trace of a conversation (what happened with a request), the company's audit log (chained, verifiable) and the export to the company's security systems. This page explains what each keeps and how to consult it.",
+    "sections": [
+      {
+        "h": "Session trace",
+        "paras": [
+          "For a request or conversation, the trace gathers who asked, which agent took it and why, every model call (model, tokens, cost, latency), every tool the agent asked for with what the policy decided and what the approval said, the handoffs between agents and the final deliverable. It only reads what the platform already keeps and free text goes through a personal-data filter before leaving. It is kept `TRACE_RETENTION_DAYS` days (30 by default)."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /requests/{id}/trace`",
+              "The trace of a request, step by step."
+            ],
+            [
+              "`GET /requests/{id}/trace/export`",
+              "The same trace for download."
+            ],
+            [
+              "`GET /session-traces`",
+              "List of conversations the caller can see, by scope (their own, their branch's or the whole company's)."
+            ]
+          ]
+        },
+        "note": "Each trace states under which access it is seen: own, as department leader, as compliance or other. A private department is not opened by being an administrator (see exceptional access in \"Governance and approvals\")."
+      },
+      {
+        "h": "Sources of each deliverable",
+        "paras": [
+          "Each deliverable records the sources the task actually saw (files with their version and fingerprint, connection queries, memory, earlier reports and earlier work). A quoted figure is checked against what was read: if the task never read that source or the value does not match, the figure is shown as having no verifiable source. A finance-type deliverable with no source at all carries the \"No sources\" warning and can be signed by whoever reviewed it. The audit bundle includes `sources.json`."
+        ]
+      },
+      {
+        "h": "Hash-chained audit log",
+        "paras": [
+          "Every relevant action (decisions, rule changes, access, agent creation) is written to a per-organization log where each entry includes the hash of the previous one. It can be consulted, exported and verified:"
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /audit`",
+              "Query with filters (`actor`, `type`, `entity`, `request_id`, `from`, `to`)."
+            ],
+            [
+              "`GET /audit/export`",
+              "Export with `format` (CSV included)."
+            ],
+            [
+              "`GET /audit/verify`",
+              "Checks the chain: gaps, hashes, chaining and organization. With `anchor_seq` and `anchor_hash` it also checks it against a point the company saved on its own."
+            ]
+          ]
+        },
+        "warning": "The chain detects tampering, but it is not signed or anchored with a third party. Whoever controls the database and the code could rewrite all of it."
+      },
+      {
+        "h": "One complete record per execution",
+        "paras": [
+          "Each task writes an `execution.recorded` entry in the chain: W3C trace id, date, company, office, person, agent with its production version and fingerprint, hash of the inputs, documents and memory consulted, tool calls (name, class, decision), approvers, hash and headline of the output, and cost. It shows in the session with its chain sequence and hash and in the audit bundle (`executions.json`).",
+          "The `traceparent` header is sent to the runtime and to the connectors' outgoing calls, so the same trace appears in the logs of every system that honors it."
+        ]
+      },
+      {
+        "h": "Streaming to the SIEM",
+        "paras": [
+          "Each company configures destinations (only the platform administration function, in Settings › \"Audit log to your SIEM\"): OTLP/HTTP logs, syslog RFC 5424 over TLS in CEF format, or an HTTPS webhook signed with `X-AIWOS-Signature`.",
+          "The sender reads the chain in order and keeps one cursor per destination that only advances once the destination confirms. If the destination is down for hours it receives everything pending without gaps on return; delivery is at least once and each batch carries `X-AIWOS-Idempotency-Key` to discard duplicates. Retries wait 5 s × 3^n up to 15 minutes. Before sending each page the chain is verified; if tampering is detected the destination moves to \"stopped: chain altered\" and only IT can resume it after review.",
+          "Secrets never leave. Personal data is hidden by default (or essentials only, or full detail), destination credentials are stored encrypted and cannot be seen again, and internal addresses are rejected. `SIEM_STREAM=off` disables the sender in a deployment."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /settings/siem`",
+              "Destinations, state and backlog (entries and age)."
+            ],
+            [
+              "`POST /settings/siem/sinks`",
+              "Creates a destination."
+            ],
+            [
+              "`PATCH`/`DELETE /settings/siem/sinks/{id}`",
+              "Changes or removes a destination."
+            ],
+            [
+              "`POST /settings/siem/sinks/{id}/test`, `/resume`",
+              "Sends a test or resumes a stopped destination."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Retention and export",
+        "paras": [
+          "Compliance sets the retention policy and legal hold (which prevents deleting what it covers), document retention by type (with a preview and a log of what was deleted) and the export of the audit bundle. Export and erasure of one person's data are explained in \"Data protection\"."
+        ]
+      }
+    ]
+  }
+}

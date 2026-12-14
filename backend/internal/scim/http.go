@@ -23,10 +23,10 @@ const (
 	schemaPatch = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 	// schemaEnterprise is the enterprise extension of the User: department and manager come from here.
 	schemaEnterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
-	schemaSPC   = "urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"
-	contentType = "application/scim+json"
-	maxBody     = 1 << 20
-	maxPageSize = 100
+	schemaSPC        = "urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"
+	contentType      = "application/scim+json"
+	maxBody          = 1 << 20
+	maxPageSize      = 100
 )
 
 // HandlerConfig configures the HTTP layer.
@@ -487,7 +487,31 @@ func (h *Handler) groupJSON(g Group) map[string]any {
 		"meta": map[string]any{"resourceType": "Group", "location": strings.TrimRight(h.cfg.BaseURL, "/") + "/Groups/" + string(g.Role)}}
 }
 
+func (h *Handler) customJSON(g GroupView) map[string]any {
+	members := make([]map[string]string, 0, len(g.Members))
+	for _, m := range g.Members {
+		members = append(members, map[string]string{"value": m.UserID, "display": m.UserName})
+	}
+	out := map[string]any{"schemas": []string{schemaGroup}, "id": g.ID, "displayName": g.DisplayName, "members": members,
+		"meta": map[string]any{"resourceType": "Group", "location": strings.TrimRight(h.cfg.BaseURL, "/") + "/Groups/" + g.ID}}
+	if g.ExternalID != "" {
+		out["externalId"] = g.ExternalID
+	}
+	return out
+}
+
+var groupFilterRE = regexp.MustCompile(`(?i)^\s*displayName\s+eq\s+"([^"]{1,128})"\s*$`)
+
 func (h *Handler) listGroups(w http.ResponseWriter, r *http.Request) {
+	name := ""
+	if f := r.URL.Query().Get("filter"); f != "" {
+		m := groupFilterRE.FindStringSubmatch(f)
+		if m == nil {
+			writeErr(w, errf(400, "invalidFilter", `only: displayName eq "value"`))
+			return
+		}
+		name = m[1]
+	}
 	gs, err := h.svc.Groups(r.Context(), orgOf(r))
 	if err != nil {
 		writeErr(w, err)
@@ -495,13 +519,35 @@ func (h *Handler) listGroups(w http.ResponseWriter, r *http.Request) {
 	}
 	var out []any
 	for _, g := range gs {
-		out = append(out, h.groupJSON(g))
+		if name == "" || strings.EqualFold(string(g.Role), name) {
+			out = append(out, h.groupJSON(g))
+		}
+	}
+	cs, err := h.svc.CustomGroups(r.Context(), orgOf(r))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	for _, g := range cs {
+		if name == "" || strings.EqualFold(g.DisplayName, name) {
+			out = append(out, h.customJSON(g))
+		}
 	}
 	write(w, 200, listResponse(out, 1))
 }
 
 func (h *Handler) getGroup(w http.ResponseWriter, r *http.Request) {
-	g, err := h.svc.GroupByID(r.Context(), orgOf(r), chi.URLParam(r, "id"))
+	id := chi.URLParam(r, "id")
+	if !IsRoleGroup(id) {
+		g, err := h.svc.CustomGroup(r.Context(), orgOf(r), id)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		write(w, 200, h.customJSON(g))
+		return
+	}
+	g, err := h.svc.GroupByID(r.Context(), orgOf(r), id)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -511,6 +557,7 @@ func (h *Handler) getGroup(w http.ResponseWriter, r *http.Request) {
 
 type groupBody struct {
 	DisplayName string `json:"displayName"`
+	ExternalID  string `json:"externalId"`
 	Members     []struct {
 		Value string `json:"value"`
 	} `json:"members"`
@@ -537,6 +584,15 @@ func (h *Handler) createGroup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &b) {
 		return
 	}
+	if !IsRoleGroup(b.DisplayName) {
+		g, err := h.svc.CreateGroup(r.Context(), orgOf(r), actor, b.DisplayName, b.ExternalID, b.ids())
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		write(w, 201, h.customJSON(g))
+		return
+	}
 	role, err := roleOfGroup(b.DisplayName)
 	if err == nil {
 		err = h.svc.AddToGroup(r.Context(), orgOf(r), actor, role, b.ids())
@@ -558,15 +614,35 @@ func (h *Handler) putGroup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &b) {
 		return
 	}
-	role, err := roleOfGroup(chi.URLParam(r, "id"))
+	org, id := orgOf(r), chi.URLParam(r, "id")
+	if !IsRoleGroup(id) {
+		var err error = errNotFound
+		if _, gerr := h.svc.CustomGroup(r.Context(), org, id); gerr == nil {
+			err = nil
+			if b.DisplayName != "" {
+				err = h.svc.RenameGroup(r.Context(), org, actor, id, b.DisplayName)
+			}
+			if err == nil {
+				err = h.svc.ReplaceGroupMembersOf(r.Context(), org, actor, id, b.ids())
+			}
+		}
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		g, _ := h.svc.CustomGroup(r.Context(), org, id)
+		write(w, 200, h.customJSON(g))
+		return
+	}
+	role, err := roleOfGroup(id)
 	if err == nil {
-		err = h.svc.ReplaceGroupMembers(r.Context(), orgOf(r), actor, role, b.ids())
+		err = h.svc.ReplaceGroupMembers(r.Context(), org, actor, role, b.ids())
 	}
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	g, _ := h.svc.GroupByID(r.Context(), orgOf(r), string(role))
+	g, _ := h.svc.GroupByID(r.Context(), org, string(role))
 	write(w, 200, h.groupJSON(g))
 }
 
@@ -577,12 +653,48 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &b) {
 		return
 	}
-	org := orgOf(r)
-	role, err := roleOfGroup(chi.URLParam(r, "id"))
-	if err != nil {
-		writeErr(w, err)
-		return
+	org, id := orgOf(r), chi.URLParam(r, "id")
+	// What a membership operation does depends on the kind of group: the three role groups change roles, any other
+	// group changes the membership that its mapping (if any) turns into access.
+	var add, remove, replace func([]string) error
+	var current func() ([]string, error)
+	rename := func(string) error { return errf(400, "mutability", "the role groups cannot be renamed") }
+	if IsRoleGroup(id) {
+		role, err := roleOfGroup(id)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		add = func(ids []string) error { return h.svc.AddToGroup(r.Context(), org, actor, role, ids) }
+		remove = func(ids []string) error { return h.svc.RemoveFromGroup(r.Context(), org, actor, role, ids) }
+		replace = func(ids []string) error { return h.svc.ReplaceGroupMembers(r.Context(), org, actor, role, ids) }
+		current = func() ([]string, error) {
+			g, err := h.svc.GroupByID(r.Context(), org, string(role))
+			var ids []string
+			for _, m := range g.Members {
+				ids = append(ids, m.UserID)
+			}
+			return ids, err
+		}
+	} else {
+		if _, err := h.svc.CustomGroup(r.Context(), org, id); err != nil {
+			writeErr(w, err)
+			return
+		}
+		add = func(ids []string) error { return h.svc.AddGroupMembers(r.Context(), org, actor, id, ids) }
+		remove = func(ids []string) error { return h.svc.RemoveGroupMembers(r.Context(), org, actor, id, ids) }
+		replace = func(ids []string) error { return h.svc.ReplaceGroupMembersOf(r.Context(), org, actor, id, ids) }
+		current = func() ([]string, error) {
+			g, err := h.svc.CustomGroup(r.Context(), org, id)
+			var ids []string
+			for _, m := range g.Members {
+				ids = append(ids, m.UserID)
+			}
+			return ids, err
+		}
+		rename = func(n string) error { return h.svc.RenameGroup(r.Context(), org, actor, id, n) }
 	}
+	var err error
 	for _, op := range b.Operations {
 		verb, path := strings.ToLower(op.Op), strings.TrimSpace(op.Path)
 		var vals []struct {
@@ -595,34 +707,42 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case strings.EqualFold(path, "members") && verb == "add":
-			err = h.svc.AddToGroup(r.Context(), org, actor, role, ids)
+			err = add(ids)
 		case strings.EqualFold(path, "members") && verb == "replace":
-			err = h.svc.ReplaceGroupMembers(r.Context(), org, actor, role, ids)
+			err = replace(ids)
 		case strings.EqualFold(path, "members") && verb == "remove":
 			if len(ids) == 0 { // "remove all members"
-				var g Group
-				if g, err = h.svc.GroupByID(r.Context(), org, string(role)); err == nil {
-					for _, m := range g.Members {
-						ids = append(ids, m.UserID)
-					}
-				}
+				ids, err = current()
 			}
 			if err == nil {
-				err = h.svc.RemoveFromGroup(r.Context(), org, actor, role, ids)
+				err = remove(ids)
 			}
 		case memberPathRE.MatchString(path) && verb == "remove":
-			err = h.svc.RemoveFromGroup(r.Context(), org, actor, role, []string{memberPathRE.FindStringSubmatch(path)[1]})
-		case path == "" && verb != "remove": // {"members":[...]} without a path
+			err = remove([]string{memberPathRE.FindStringSubmatch(path)[1]})
+		case strings.EqualFold(path, "displayName") && verb != "remove":
+			var name string
+			if json.Unmarshal(op.Value, &name) != nil {
+				err = errf(400, "invalidValue", "displayName must be a string")
+			} else {
+				err = rename(name)
+			}
+		case path == "" && verb != "remove": // {"members":[...]} and/or {"displayName":...} without a path
 			var obj struct {
-				Members []struct {
+				DisplayName string `json:"displayName"`
+				Members     []struct {
 					Value string `json:"value"`
 				} `json:"members"`
 			}
 			if json.Unmarshal(op.Value, &obj) == nil {
-				for _, m := range obj.Members {
-					ids = append(ids, m.Value)
+				if obj.DisplayName != "" {
+					err = rename(obj.DisplayName)
 				}
-				err = h.svc.AddToGroup(r.Context(), org, actor, role, ids)
+				if err == nil && len(obj.Members) > 0 {
+					for _, m := range obj.Members {
+						ids = append(ids, m.Value)
+					}
+					err = add(ids)
+				}
 			}
 		}
 		if err != nil {
@@ -633,7 +753,18 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) deleteGroup(w http.ResponseWriter, _ *http.Request) { writeErr(w, errMutability) }
+func (h *Handler) deleteGroup(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if IsRoleGroup(id) {
+		writeErr(w, errMutability)
+		return
+	}
+	if err := h.svc.DeleteGroup(r.Context(), orgOf(r), actor, id); err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
 // ---- admin API for the Settings screen (authenticated as a person, not as the IdP) ----
 
@@ -658,6 +789,8 @@ func (h *Handler) AdminRoutes(r chi.Router) {
 		}
 		adminJSON(w, 200, map[string]any{"token": tok, "base_url": h.cfg.BaseURL}) // shown once
 	})
+	r.Get("/scim/groups", h.adminGroups)
+	r.Put("/scim/groups/{id}/mapping", h.adminMapGroup)
 	r.Delete("/scim/token", func(w http.ResponseWriter, req *http.Request) {
 		p, _ := auth.PrincipalFrom(req.Context())
 		if err := h.svc.RevokeToken(req.Context(), p.OrgID, p.UserID); err != nil {
@@ -673,4 +806,53 @@ func adminJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (h *Handler) adminGroups(w http.ResponseWriter, req *http.Request) {
+	p, _ := auth.PrincipalFrom(req.Context())
+	gs, err := h.svc.GroupSummaries(req.Context(), p.OrgID)
+	if err != nil {
+		adminJSON(w, 500, map[string]any{"error": map[string]string{"code": "internal", "message": "internal error"}})
+		return
+	}
+	if gs == nil {
+		gs = []GroupSummary{}
+	}
+	adminJSON(w, 200, map[string]any{"groups": gs, "functions": auth.AllFunctions})
+}
+
+// adminMapGroup maps a group (PUT /scim/groups/{id}/mapping {"kind": "office|function|none|", "target": "..."}). A function
+// is mapped (or released) by the owner only: an administrator must not be able to hand out direction functions.
+func (h *Handler) adminMapGroup(w http.ResponseWriter, req *http.Request) {
+	p, _ := auth.PrincipalFrom(req.Context())
+	var in struct {
+		Kind   TargetKind `json:"kind"`
+		Target string     `json:"target"`
+	}
+	req.Body = http.MaxBytesReader(w, req.Body, 1<<14)
+	dec := json.NewDecoder(req.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		adminJSON(w, 400, map[string]any{"error": map[string]string{"code": "bad_request", "message": "invalid JSON body"}})
+		return
+	}
+	id := chi.URLParam(req, "id")
+	if p.Role != auth.RoleOwner {
+		cur, err := h.svc.groupOf(req.Context(), p.OrgID, id)
+		if in.Kind == TargetFunction || err == nil && cur.Kind == TargetFunction {
+			adminJSON(w, 403, map[string]any{"error": map[string]string{"code": "forbidden", "message": "only the owner maps a group to a direction function"}})
+			return
+		}
+	}
+	sm, err := h.svc.SetGroupMapping(req.Context(), p.OrgID, p.UserID, id, in.Kind, in.Target)
+	switch {
+	case errors.Is(err, ErrNotFound), errors.Is(err, errNotFound):
+		adminJSON(w, 404, map[string]any{"error": map[string]string{"code": "not_found", "message": "group not found"}})
+	case errors.Is(err, ErrBadTarget):
+		adminJSON(w, 422, map[string]any{"error": map[string]string{"code": "bad_target", "message": err.Error()}})
+	case err != nil:
+		adminJSON(w, 500, map[string]any{"error": map[string]string{"code": "internal", "message": "internal error"}})
+	default:
+		adminJSON(w, 200, sm)
+	}
 }

@@ -67,7 +67,7 @@ func wireIdentity(pg *postgres.Store, authStore auth.Store, v *vault.Vault, rec 
 	if err != nil {
 		return nil, err
 	}
-	so, err := sso.New(sso.Options{Store: ss, Sealer: v, RedirectURL: redirect, AppURL: appURL, Audit: audit, Gate: sc.Deactivated})
+	so, err := sso.New(sso.Options{Store: ss, Sealer: v, RedirectURL: redirect, SAMLBase: api + "/sso/saml", AppURL: appURL, Audit: audit, Gate: sc.Deactivated})
 	if err != nil {
 		return nil, err
 	}
