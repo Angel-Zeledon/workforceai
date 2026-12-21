@@ -105,6 +105,8 @@ type Service struct {
 	cfg Config
 	// ocr (optional) holds the structured reading of scanned pages (ocr.go).
 	ocr OCRStore
+	// guard (optional) protects the folders whose content only reaches a local model (guard.go).
+	guard ContentGuard
 }
 
 // New builds the service.
@@ -361,6 +363,14 @@ func safeFolderName(display, ref string) string {
 // Listing returns a folder with its active children. "/" lists the well-known
 // roots (those that do not exist yet are virtual).
 func (s *Service) List(ctx context.Context, path string) (Listing, error) {
+	l, err := s.list(ctx, path)
+	if err == nil {
+		l.Folders, l.Files = onlyOpen(s, ctx, l.Folders, folderKey), onlyOpen(s, ctx, l.Files, fileKey)
+	}
+	return l, err
+}
+
+func (s *Service) list(ctx context.Context, path string) (Listing, error) {
 	org := s.org(ctx)
 	segs, err := Segments(path)
 	if err != nil {
@@ -476,6 +486,11 @@ func (s *Service) Open(ctx context.Context, f File, n int) (io.ReadCloser, Versi
 	v, err := s.Version(ctx, f, n)
 	if err != nil {
 		return nil, Version{}, err
+	}
+	if s.guard != nil {
+		if err := s.guard.Read(ctx, s.org(ctx), f); err != nil {
+			return nil, Version{}, err
+		}
 	}
 	rc, _, err := s.cfg.Objects.Get(ctx, v.ObjectKey)
 	if err != nil {
@@ -818,6 +833,11 @@ func (s *Service) addVersion(ctx context.Context, org string, p Principal, cur F
 // putVersion stores the bytes as an immutable object and returns the version
 // row. The body is streamed (a spooled upload never enters memory with S3).
 func (s *Service) putVersion(ctx context.Context, org string, f File, n int, c *content, p Principal, msg string, at time.Time, maxBytes int64) (Version, error) {
+	if s.guard != nil {
+		if err := s.guard.Wrote(ctx, org, f.ID); err != nil {
+			return Version{}, err
+		}
+	}
 	key := objstore.OrgKey(org, "drive", f.ID, fmt.Sprintf("v%d", n))
 	if _, err := s.cfg.Objects.Put(ctx, key, c.reader(), c.size, objstore.PutOptions{ContentType: f.Mime, SHA256: c.sum, MaxBytes: maxBytes}); err != nil {
 		if errors.Is(err, objstore.ErrTooLarge) {
@@ -937,6 +957,11 @@ func (s *Service) MoveFile(ctx context.Context, p Principal, fileID, newPath str
 	if err != nil {
 		return File{}, err
 	}
+	if s.guard != nil {
+		if err := s.guard.MoveFile(ctx, org, f, folder.Path+"/"+name); err != nil {
+			return File{}, err
+		}
+	}
 	old := f.Path
 	f.FolderID, f.Name, f.UpdatedBy, f.UpdatedAt = folder.ID, name, p, s.now()
 	if err := s.cfg.Store.UpdateFile(ctx, org, f); err != nil {
@@ -1035,6 +1060,11 @@ func (s *Service) MoveFolder(ctx context.Context, p Principal, folderID, newPath
 	}
 	if parent.ID == f.ID {
 		return Folder{}, invalid("path_invalid", "a folder cannot be moved into itself")
+	}
+	if s.guard != nil {
+		if err := s.guard.MoveFolder(ctx, org, f, np); err != nil {
+			return Folder{}, err
+		}
 	}
 	old := f.Path
 	if err := s.cfg.Store.MoveFolder(ctx, org, f.ID, parent.ID, segs[len(segs)-1], np, s.now()); err != nil {
@@ -1198,8 +1228,13 @@ type Retriever interface {
 
 var _ Retriever = (*Service)(nil)
 
-// Retrieve implements Retriever.
+// Retrieve implements Retriever. Protected files are left out for work that did not ask to open one (guard.go).
 func (s *Service) Retrieve(ctx context.Context, q RetrieveQuery) ([]Hit, error) {
+	hits, err := s.retrieve(ctx, q)
+	return onlyOpen(s, ctx, hits, hitKey), err
+}
+
+func (s *Service) retrieve(ctx context.Context, q RetrieveQuery) ([]Hit, error) {
 	if len(q.Terms) > 0 {
 		lim := q.Limit
 		if lim <= 0 || lim > 50 {

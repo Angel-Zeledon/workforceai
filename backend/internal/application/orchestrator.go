@@ -32,6 +32,7 @@ const EvProviderAuthFailed = "provider.auth_failed"
 // Orchestrator turns a user request into a plan, executes it with the
 // scheduler, handles consults and approvals, and produces a report.
 type Orchestrator struct {
+	localOnly LocalOnly    // folders whose content only reaches a local model (localonly.go)
 	company   companyNames // the organization name agents sign with (company_name.go)
 	cfg       Config
 	store     Store

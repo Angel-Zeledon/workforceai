@@ -248,7 +248,7 @@ func (a *AgentFS) runRecent(ctx context.Context, agentID string, args map[string
 			kept = append(kept, f)
 		}
 	}
-	files = kept
+	files = admitFiles(a.Svc, ctx, kept, fileKey)
 
 	// What the same person touched where this agent cannot look: folder and count only, never names nor content.
 	// Never in a customer-scoped task (another customer's folder names stay hidden there).

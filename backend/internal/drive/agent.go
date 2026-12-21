@@ -919,10 +919,11 @@ func (a *AgentFS) runList(ctx context.Context, agentID, p string) RunResult {
 		}
 		return RunResult{OK: true, Summary: fmt.Sprintf("%d folder(s) reachable", n), Text: b.String(), SourceNote: "fs.list " + p}
 	}
-	l, err := a.Svc.List(ctx, p)
+	l, err := a.Svc.list(ctx, p)
 	if err != nil {
 		return failure(err)
 	}
+	l.Folders, l.Files = admitFiles(a.Svc, ctx, l.Folders, folderKey), admitFiles(a.Svc, ctx, l.Files, fileKey)
 	others := false
 	for _, f := range l.Folders {
 		if z := a.zoneAll(ctx, org, sc, f.Path); !canRead(z) && (sc.customer != "" || z == ZoneDenied || z == ZonePersonDenied || z == ZonePositionOut) {
@@ -1019,7 +1020,7 @@ func (a *AgentFS) runSearch(ctx context.Context, agentID string, args map[string
 	if lim <= 0 || lim > 10 {
 		lim = 10
 	}
-	hits, err := a.Svc.Retrieve(ctx, RetrieveQuery{Query: argStr(args, "query"), Under: under, Limit: lim})
+	hits, err := a.Svc.retrieve(ctx, RetrieveQuery{Query: argStr(args, "query"), Under: under, Limit: lim})
 	if err != nil {
 		return failure(err)
 	}
@@ -1030,7 +1031,7 @@ func (a *AgentFS) runSearch(ctx context.Context, agentID string, args map[string
 				kept = append(kept, h)
 			}
 		}
-		hits = kept
+		hits = admitFiles(a.Svc, ctx, kept, hitKey)
 	}
 	var b strings.Builder
 	others := false

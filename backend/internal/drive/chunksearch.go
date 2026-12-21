@@ -210,6 +210,7 @@ func (a *AgentFS) runChunkSearch(ctx context.Context, agentID string, args map[s
 			hits = append(hits, h)
 		}
 	}
+	hits = admitFiles(a.Svc, ctx, hits, chunkKey)
 	if len(hits) == 0 && mode == "" {
 		return RunResult{}, false // nothing indexed matched: try names and file text
 	}
