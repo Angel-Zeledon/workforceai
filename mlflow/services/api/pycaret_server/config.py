@@ -665,6 +665,12 @@ class Settings(BaseSettings):
 
     # --- database ---
     database_url: str = "sqlite:///./pycaret.db"
+    # Postgres pool of one process. The API answers in 40 threads, one connection each,
+    # so the sum stays above 40; overflow opens only under load. Keep the total of all
+    # processes under the server's ``max_connections`` (100 by default).
+    db_pool_size: int = Field(10, ge=1)
+    db_max_overflow: int = Field(35, ge=0)
+    db_pool_timeout_seconds: float = Field(10.0, gt=0)
 
     # --- authentication ---
     # JWT secret — override in prod via PYCARET_JWT_SECRET env var. Dev default
@@ -1279,7 +1285,8 @@ class Settings(BaseSettings):
     rate_limit_login_email_global_window_seconds: int = Field(900, ge=1)
     # A rotated refresh token presented again after this many seconds is
     # treated as stolen: every session of the user is revoked (AU-8). The
-    # grace absorbs two tabs refreshing the same token at once.
+    # grace absorbs two tabs refreshing at once and an answer lost to a reload:
+    # within it the old token is exchanged again.
     refresh_reuse_grace_seconds: int = Field(30, ge=0)
     rate_limit_signup_ip: int = Field(5, ge=0)
     rate_limit_signup_window_seconds: int = Field(3600, ge=1)

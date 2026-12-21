@@ -479,9 +479,8 @@ def _refresh_reuse_detected(db: Session, session: UserSession, now: datetime) ->
     which one is asking, so every session of the user is revoked and every
     outstanding access token is cut off. Sessions revoked by logout,
     password change or reset have no ``rotated_at``; a stale client
-    presenting one just gets the plain 401. A token rotated within
-    ``refresh_reuse_grace_seconds`` is treated as two tabs racing the same
-    rotation and also only gets the plain 401.
+    presenting one just gets the plain 401. ``refresh`` serves a token rotated
+    within ``refresh_reuse_grace_seconds`` again (:func:`_rotated_just_now`).
     """
     rotated = session.rotated_at
     if rotated is None:
@@ -498,6 +497,26 @@ def _refresh_reuse_detected(db: Session, session: UserSession, now: datetime) ->
     bump_token_version(user)
     db.commit()
     _log.warning("refresh token reuse detected for user %s; all sessions revoked", user.id)
+
+
+def _rotated_just_now(db: Session, session: UserSession, now: datetime) -> bool:
+    """True when the token was exchanged seconds ago and its owner is still signed in.
+
+    The browser that exchanged it may never have received the answer (a
+    reload, a network cut) or another tab sent it at the same time: a 401
+    would sign the person out for nothing. After a sign-out no newer session
+    is alive, so the grace never brings one back.
+    """
+    rotated = demo.as_utc(session.rotated_at)
+    grace = timedelta(seconds=get_settings().refresh_reuse_grace_seconds)
+    if rotated is None or now - rotated > grace:
+        return False
+    alive = select(UserSession.id).where(
+        UserSession.user_id == session.user_id,
+        UserSession.revoked_at.is_(None),
+        UserSession.created_at >= rotated - timedelta(seconds=1),
+    )
+    return db.scalar(alive.limit(1)) is not None
 
 
 @router.post("/refresh", response_model=TokenPairResponse)
@@ -528,9 +547,14 @@ def refresh(
             session.revoked_at = now
             db.commit()
         raise demo.expired_error()
-    if session is not None and session.revoked_at is not None:
+    again = session is not None and _rotated_just_now(db, session, now)
+    if session is not None and session.revoked_at is not None and not again:
         _refresh_reuse_detected(db, session, now)
-    if session is None or session.revoked_at is not None or expires <= now_naive_safe:
+    if (
+        session is None
+        or (session.revoked_at is not None and not again)
+        or expires <= now_naive_safe
+    ):
         raise ApiError(
             status.HTTP_401_UNAUTHORIZED, "invalid_refresh_token", "invalid refresh token"
         )
@@ -541,8 +565,10 @@ def refresh(
 
     # Rotate — invalidate the old row and mint a fresh one. ``rotated_at``
     # marks the token as exchanged, which is what reuse detection looks for.
-    session.revoked_at = now
-    session.rotated_at = now
+    # A repeat keeps the first mark, so the grace cannot be extended.
+    if not again:
+        session.revoked_at = now
+        session.rotated_at = now
     new_plain, new_hash, new_expires = create_refresh_token()
     # The session keeps how it started: a two-factor sign-in stays two-factor.
     session_mfa = bool(getattr(session, "mfa", False))

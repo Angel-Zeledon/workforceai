@@ -26,12 +26,27 @@ settings = get_settings()
 #   - SQLite: ``check_same_thread=False`` lets FastAPI's threadpool reuse
 #     one connection. We also disable the default StaticPool sizing —
 #     the SQLAlchemy default is fine.
-#   - Postgres: default pool (5 + 10 overflow) is enough for a single
-#     backend instance + a handful of workers. ``pool_pre_ping`` catches
-#     stale connections that survived a Postgres restart.
+#   - Postgres: one connection per request thread (``postgres_pool_kwargs``).
+#     ``pool_pre_ping`` catches stale connections that survived a restart.
 #
 # Anything heavier (PgBouncer, read replicas, statement timeouts) ships
 # in Phase 13's enterprise-polish slice.
+
+
+def postgres_pool_kwargs(cfg) -> dict:
+    """Pool sizes. Overflow connections open only under load and close on return.
+
+    Sync endpoints run in 40 threads and each holds a connection, so a smaller
+    pool leaves requests waiting on each other until ``pool_timeout``.
+    """
+    return {
+        "pool_size": cfg.db_pool_size,
+        "max_overflow": cfg.db_max_overflow,
+        "pool_timeout": cfg.db_pool_timeout_seconds,
+        "pool_recycle": 1800,  # drop idle connections after 30 min
+    }
+
+
 _connect_args: dict = {}
 _pool_kwargs: dict = {"pool_pre_ping": True}
 _db_url = settings.database_url
@@ -39,11 +54,7 @@ _db_url = settings.database_url
 if _db_url.startswith("sqlite"):
     _connect_args = {"check_same_thread": False}
 elif _db_url.startswith(("postgresql", "postgres")):
-    _pool_kwargs.update(
-        pool_size=5,
-        max_overflow=10,
-        pool_recycle=1800,  # drop idle connections after 30 min
-    )
+    _pool_kwargs.update(postgres_pool_kwargs(settings))
 
 engine = create_engine(
     _db_url,

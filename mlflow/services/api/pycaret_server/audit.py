@@ -33,7 +33,9 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+import anyio
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -373,7 +375,12 @@ class AuditLogMiddleware:
                     "_body_stored": False,
                 }
             try:
-                self._persist(scope, status[0] if status else None, path, method, payload)
+                # In a thread: waiting for a connection here would freeze every request.
+                # Shielded: a client that hung up is still audited.
+                with anyio.CancelScope(shield=True):
+                    await run_in_threadpool(
+                        self._persist, scope, status[0] if status else None, path, method, payload
+                    )
             except Exception as exc:  # noqa: BLE001
                 log.warning("audit: failed to persist log row for %s %s: %s", method, path, exc)
 

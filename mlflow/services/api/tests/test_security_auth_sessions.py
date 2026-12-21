@@ -430,19 +430,28 @@ def test_reused_refresh_token_revokes_every_session(client) -> None:
         assert client.post(f"{API}/auth/refresh", json={"refresh_token": rt}).status_code == 401
 
 
-def test_concurrent_refresh_race_is_not_treated_as_theft(client) -> None:
-    """Two tabs refreshing the same token at once must not log everyone out."""
+def test_lost_refresh_answer_does_not_sign_out(client) -> None:
+    """A reload or a network cut loses the new token: the old one, seconds later, still works."""
     t = client.post(
         f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
     ).json()
     first = client.post(f"{API}/auth/refresh", json={"refresh_token": t["refresh_token"]})
     assert first.status_code == 200
     second = client.post(f"{API}/auth/refresh", json={"refresh_token": t["refresh_token"]})
-    assert second.status_code == 401
-    again = client.post(
-        f"{API}/auth/refresh", json={"refresh_token": first.json()["refresh_token"]}
-    )
-    assert again.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["refresh_token"] != first.json()["refresh_token"]
+    for pair in (first.json(), second.json()):  # neither tab signs the other out
+        assert _refresh_status(client, pair["refresh_token"]) == 200
+
+
+def test_rotated_token_is_dead_after_sign_out(client) -> None:
+    """The grace never brings back a session its owner closed."""
+    t = client.post(
+        f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
+    ).json()
+    new = client.post(f"{API}/auth/refresh", json={"refresh_token": t["refresh_token"]}).json()
+    client.post(f"{API}/auth/logout", json={"refresh_token": new["refresh_token"]})
+    assert _refresh_status(client, t["refresh_token"]) == 401
 
 
 # ──────────────────────────────────────────── AU-9: /readyz error text
