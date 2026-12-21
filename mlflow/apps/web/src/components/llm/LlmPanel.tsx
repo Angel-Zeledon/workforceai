@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Plug, Plus, Server } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { readNumber } from '@/lib/numberText';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { errorMessage } from '@/api/client';
@@ -222,11 +223,11 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
   const [output, setOutput] = useState('');
   const refresh = () => void qc.invalidateQueries({ queryKey: ['llm-prices', wsId] });
   const put = useMutation({
-    mutationFn: () =>
+    mutationFn: async () =>
       llmApi.putPrice(wsId, {
         model: model.trim(),
-        input_per_mtok: Number(input),
-        output_per_mtok: Number(output),
+        input_per_mtok: readNumber(input, t('prices.input')) ?? 0,
+        output_per_mtok: readNumber(output, t('prices.output')) ?? 0,
       }),
     onSuccess: () => {
       setModel('');
@@ -236,7 +237,7 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
     },
   });
   const reset = useMutation({ mutationFn: (m: string) => llmApi.deletePrice(wsId, m), onSuccess: refresh });
-  const valid = model.trim() !== '' && input !== '' && output !== '' && !Number.isNaN(Number(input)) && !Number.isNaN(Number(output));
+  const valid = model.trim() !== '' && input.trim() !== '' && output.trim() !== '';
 
   return (
     <section aria-labelledby="llm-prices-h" className="space-y-3">

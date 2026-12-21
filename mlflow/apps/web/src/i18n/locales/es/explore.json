@@ -138,6 +138,7 @@
   "run": "Ejecutar",
   "running": "Ejecutando...",
   "missing": {
+    "filterValue": "Escribe en cada filtro un valor válido para su columna (por ejemplo 12,5, o sí / no).",
     "dataset": "Elige un conjunto de datos.",
     "entity": "Elige a quién contar.",
     "date": "Elige el campo de fecha.",

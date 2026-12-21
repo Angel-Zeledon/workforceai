@@ -46,6 +46,19 @@ describe('BuilderTab', () => {
     expect(within(rule).getByRole('option', { name: 'Wait for approval' })).not.toBeDisabled();
   });
 
+  it('keeps the numbers as typed: a decimal comma, and a limit cleared and typed again', async () => {
+    const user = userEvent.setup();
+    setup();
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement;
+    await user.type(box('spec-budget'), '0,5');
+    await user.clear(box('spec-max_steps'));
+    await user.type(box('spec-max_steps'), '5');
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    const spec = JSON.parse((screen.getByLabelText('Agent definition (JSON)') as HTMLTextAreaElement).value);
+    expect(spec.budget).toEqual({ max_cost_usd: 0.5 });
+    expect(spec.limits.max_steps).toBe(5);
+  });
+
   it('round-trips between the form and the JSON editor', async () => {
     const user = userEvent.setup();
     setup();

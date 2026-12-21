@@ -29,6 +29,8 @@ import { MeasureEditor } from '@/components/semantic/MeasureEditor';
 import { ResultView } from '@/components/semantic/ResultView';
 import { Row, SelectField, TextField } from '@/components/semantic/fields';
 import { joinRequest, splitRequest, LEVELS_LIST, type BuilderState } from '@/components/semantic/semanticEditor';
+import { ListInput } from '@/components/ui/DraftInputs';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { DesktopHint } from '@/components/ui/DesktopHint';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -271,7 +273,9 @@ function Editor({ wsId, model, onClose }: EditorProps) {
                 </fieldset>
               </>
             ) : (
-              <TextField help="data.semanticHierarchy" label={t('semantic.levelColumns')} value={h.levels.join(', ')} onChange={(v) => edit('hierarchies', i, { levels: v.split(',').map((x) => x.trim()).filter(Boolean) })} className="min-w-[16rem] flex-[2]" />
+              <HelpLabel help="data.semanticHierarchy" label={<span className="field">{t('semantic.levelColumns')}</span>} className="min-w-[16rem] flex-[2] space-y-1">
+                <ListInput className="input w-full" value={h.levels} onChange={(levels) => edit('hierarchies', i, { levels })} />
+              </HelpLabel>
             )}
           </Row>
         ))}

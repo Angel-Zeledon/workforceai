@@ -138,6 +138,7 @@
   "run": "Run",
   "running": "Running...",
   "missing": {
+    "filterValue": "Write a value the column can hold in every filter (for example 12.5, or yes / no).",
     "dataset": "Choose a dataset.",
     "entity": "Choose who to count.",
     "date": "Choose the date field.",

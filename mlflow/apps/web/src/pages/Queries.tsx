@@ -32,6 +32,7 @@ import { SavedList } from '@/components/queries/SavedList';
 import { SchemaSidebar } from '@/components/queries/SchemaSidebar';
 import { VisualBuilder } from '@/components/queries/VisualBuilder';
 import {
+  badFilter,
   buildSpec,
   collectParams,
   emptyBuilder,
@@ -118,6 +119,12 @@ export function Queries() {
       }
     }
   };
+
+  // A saved visual query over a file: its columns come with the schema.
+  useEffect(() => {
+    const inline = schema.data?.tables.find((x) => x.name === builder.table)?.columns;
+    if (builder.table && !builderCols.length && inline?.length) setBuilderCols(inline);
+  }, [schema.data, builder.table, builderCols.length]);
 
   // Uploaded files have a single table: select it right away in the visual builder.
   useEffect(() => {
@@ -266,7 +273,8 @@ export function Queries() {
   };
 
   const hasText = mode === 'sql' ? sql.trim() !== '' : !!spec;
-  const canRun = !!sourceKey && hasText && !run.isPending;
+  const filterProblem = mode !== 'sql' && builder.filters.some((f) => badFilter(f, builderCols));
+  const canRun = !!sourceKey && hasText && !filterProblem && !run.isPending;
   const openSave = (asNew: boolean) => {
     setSaveAsNew(asNew);
     if (asNew) setName('');
@@ -338,7 +346,12 @@ export function Queries() {
                     </label>
                     <HelpTip id="data.querySource" />
                   </div>
-                  <Select id="query-source" options={sourceOptions} value={sourceKey} onChange={setSourceKey} />
+                  <Select id="query-source" options={sourceOptions} value={sourceKey} onChange={(key) => {
+                    setSourceKey(key);
+                    // The columns ticked belong to the table of the previous source.
+                    setBuilder(emptyBuilder());
+                    setBuilderCols([]);
+                  }} />
                 </div>
                 <div className="flex items-center gap-1.5">
                   <SegmentedControl
@@ -399,11 +412,12 @@ export function Queries() {
                       className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] dark:border-ink-700 dark:bg-ink-900"
                     />
                     <Button onClick={addParam}>{t('params.add')}</Button>
-                    <Button disabled={!spec || toSql.isPending} onClick={() => toSql.mutate()}>
+                    <Button disabled={!spec || filterProblem || toSql.isPending} onClick={() => toSql.mutate()}>
                       {t('visual.toSql')}
                     </Button>
                   </div>
                   {!builder.table ? <p className="text-xs text-ink-500">{t('visual.needTable')}</p> : null}
+                  {filterProblem ? <p role="status" className="text-[13px] text-red-600 dark:text-red-400">{t('visual.filterValue')}</p> : null}
                 </div>
               )}
 

@@ -192,3 +192,32 @@ describe('stateFromSpec', () => {
     expect(stateFromSpec({ kind: 'pivot', rows: 'x', measures: null }).measures).toHaveLength(1);
   });
 });
+
+describe('filters that cannot be read', () => {
+  const cols = [
+    { name: 'importe', kind: 'numeric' },
+    { name: 'devuelto', kind: 'boolean' },
+  ] as unknown as Parameters<typeof buildSpec>[1];
+  const withFilter = (f: Record<string, string>) => ({
+    ...initialState(),
+    rows: [{ ...initialState().rows[0], column: 'importe', shape: 'value', unit: '', bins: 10, topN: '', other: false }],
+    filters: [{ column: 'importe', op: 'gt', value: '', value2: '', ...f }],
+  }) as unknown as Parameters<typeof buildSpec>[0];
+
+  it('reads a decimal comma', () => {
+    expect(missingPiece(withFilter({ value: '100,5' }), cols)).toBeNull();
+    expect(buildSpec(withFilter({ value: '100,5' }), cols).filters).toEqual([{ column: 'importe', op: 'gt', value: 100.5 }]);
+  });
+
+  it.each<Record<string, string>>([{ value: 'abc' }, { value: '' }, { op: 'between', value: '10' }, { op: 'in', value: '1, x' }])(
+    'does not run with %j',
+    (f) => expect(missingPiece(withFilter(f), cols)).toBe('filterValue'),
+  );
+
+  it('reads yes and no in words', () => {
+    const spec = (value: string) => buildSpec(withFilter({ column: 'devuelto', op: 'eq', value }), cols).filters;
+    expect(spec('sí')).toEqual([{ column: 'devuelto', op: 'eq', value: true }]);
+    expect(spec('no')).toEqual([{ column: 'devuelto', op: 'eq', value: false }]);
+    expect(missingPiece(withFilter({ column: 'devuelto', op: 'eq', value: 'quizá' }), cols)).toBe('filterValue');
+  });
+});

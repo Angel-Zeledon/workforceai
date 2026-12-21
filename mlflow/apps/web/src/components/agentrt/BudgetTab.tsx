@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { readNumber } from '@/lib/numberText';
 import { agentApi, type Agent } from '@/api/agentrt';
 import { ErrorLine, Field } from './shipCommon';
 import { inputCls, usd, useShipT } from './shipHelpers';
@@ -11,7 +12,12 @@ export function BudgetTab({ wsId, agent, canWrite }: { wsId: string; agent: Agen
   const qc = useQueryClient();
   const [value, setValue] = useState(agent.monthly_budget_usd != null ? String(agent.monthly_budget_usd) : '');
   const save = useMutation({
-    mutationFn: () => agentApi.patch(wsId, agent.id, { monthly_budget_usd: value.trim() ? Number(value) : 0 }),
+    mutationFn: async () => {
+      const amount = readNumber(value, tt('budget.label')) ?? 0;
+      // The server reads 0 as "no budget": a negative amount must not remove the limit.
+      if (amount < 0) throw new Error(tt('budget.negative'));
+      return agentApi.patch(wsId, agent.id, { monthly_budget_usd: amount });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['agent', wsId, agent.id] });
       qc.invalidateQueries({ queryKey: ['agents', wsId] });
@@ -49,9 +55,7 @@ export function BudgetTab({ wsId, agent, canWrite }: { wsId: string; agent: Agen
           <Field label={tt('budget.label')} htmlFor="agent-budget" help="workspace.agentShipMonthlyBudget" hint={tt('budget.hint')}>
             <input
               id="agent-budget"
-              type="number"
-              min={0}
-              step={0.01}
+              inputMode="decimal"
               className={inputCls}
               value={value}
               onChange={(e) => setValue(e.target.value)}

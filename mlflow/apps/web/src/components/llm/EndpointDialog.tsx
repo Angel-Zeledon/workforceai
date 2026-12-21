@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { errorMessage } from '@/api/client';
+import { readNumber, readWhole } from '@/lib/numberText';
 import { llmApi } from '@/api/llmEndpoints';
 import type { LlmConfig, LlmEndpoint, LlmEndpointWrite, LlmProvider } from '@/api/llmEndpoints';
 
@@ -16,11 +17,6 @@ export interface EndpointDialogProps {
   /** Edit mode when set. */
   endpoint?: LlmEndpoint | null;
 }
-
-const num = (v: string): number | null => {
-  const n = Number(v);
-  return v.trim() !== '' && Number.isFinite(n) ? n : null;
-};
 
 export function EndpointDialog({
   open,
@@ -48,23 +44,25 @@ export function EndpointDialog({
   const [enabled, setEnabled] = useState(endpoint?.enabled ?? true);
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      const monthlyBudget = readNumber(budget, t('endpoints.budget'));
+      const perMinute = readWhole(rate, t('endpoints.rate'));
       const body: LlmEndpointWrite = {
         primary_provider_id: provider,
         primary_model: model.trim(),
         fallback_provider_id: fbProvider || null,
         fallback_model: fbProvider ? fbModel.trim() || null : null,
-        monthly_budget_usd: num(budget),
-        max_output_tokens: num(maxTokens) ?? 1024,
-        rate_limit_per_min: num(rate),
+        monthly_budget_usd: monthlyBudget,
+        max_output_tokens: readWhole(maxTokens, t('endpoints.maxTokens')) ?? 1024,
+        rate_limit_per_min: perMinute,
         enabled,
       };
       if (endpoint) {
         return llmApi.updateEndpoint(endpoint.id, {
           ...body,
           clear_fallback: !fbProvider,
-          clear_budget: num(budget) === null,
-          clear_rate_limit: num(rate) === null,
+          clear_budget: monthlyBudget === null,
+          clear_rate_limit: perMinute === null,
         });
       }
       return llmApi.createEndpoint(wsId, { ...body, name: name.trim() });

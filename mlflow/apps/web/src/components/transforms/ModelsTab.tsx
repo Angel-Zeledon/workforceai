@@ -5,6 +5,7 @@ import { Database, Play, Plus, Trash2 } from 'lucide-react';
 import { connectionsApi } from '@/api/endpoints';
 import { transformsApi } from '@/api/transforms';
 import type { EngineChoice, Materialize, ModelInput, PreviewResult, TestResult } from '@/api/transforms';
+import { readNumber } from '@/lib/numberText';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
@@ -213,6 +214,13 @@ function ModelEditor({
       setLocalError(tt('editor.testsJsonError'));
       return null;
     }
+    let slaHours: number | null;
+    try {
+      slaHours = readNumber(sla, tt('editor.sla'));
+    } catch (e) {
+      setLocalError((e as Error).message);
+      return null;
+    }
     setLocalError(null);
     return {
       ...(modelId ? {} : { name: name.trim() }),
@@ -222,7 +230,7 @@ function ModelEditor({
       engine,
       unique_key: splitList(key),
       incremental_column: incColumn.trim() || null,
-      freshness_sla_hours: sla.trim() === '' ? null : Number(sla),
+      freshness_sla_hours: slaHours,
       tags: splitList(tags),
       tests: parsedTests,
       column_docs: parseNotes(notes),

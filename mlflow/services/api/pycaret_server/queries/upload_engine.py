@@ -74,6 +74,8 @@ def _connect(df: pd.DataFrame) -> sqlite3.Connection:
     con = sqlite3.connect(":memory:", check_same_thread=False)
     clean_names(df).to_sql(TABLE, con, index=False)
     con.execute("PRAGMA query_only = ON")
+    # SQLite reads an unknown "column" as the text itself: every row would answer "column".
+    con.setconfig(sqlite3.SQLITE_DBCONFIG_DQS_DML, False)
     for limit, value in (
         (sqlite3.SQLITE_LIMIT_LENGTH, 1_000_000),
         (sqlite3.SQLITE_LIMIT_SQL_LENGTH, 100_000),

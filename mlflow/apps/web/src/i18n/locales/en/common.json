@@ -1,4 +1,6 @@
 {
+  "notWhole": "“{{field}}”: write a whole number, for example 10.",
+  "notANumber": "“{{field}}”: write a number, for example 12.5.",
   "advanced": {
     "title": "Advanced options"
   },

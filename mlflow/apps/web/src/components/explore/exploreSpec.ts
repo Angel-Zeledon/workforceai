@@ -5,6 +5,7 @@
  * `buildSpec` turns it into the strict spec the server validates. Pure
  * functions, so they are tested without a DOM.
  */
+import { booleanFrom, numberFrom } from '@/lib/numberText';
 import type { FieldKind, PivotColumn, PivotKind, PivotSpec } from '@/api/pivot';
 import { isChartType, type ChartType } from './pivotChart';
 
@@ -109,10 +110,14 @@ const NO_VALUE = new Set(['is_null', 'not_null']);
 
 export const needsValue = (op: string): boolean => !NO_VALUE.has(op);
 
-function scalar(kind: FieldKind, text: string): string | number | boolean {
+/** The typed text as the column's kind; `null` when it cannot be read as one. */
+function scalar(kind: FieldKind, text: string): string | number | boolean | null {
   const t = text.trim();
-  if (kind === 'numeric') return Number(t);
-  if (kind === 'boolean') return t.toLowerCase() === 'true';
+  if (kind === 'numeric') {
+    const n = numberFrom(t);
+    return n === null || Number.isNaN(n) ? null : n;
+  }
+  if (kind === 'boolean') return booleanFrom(t);
   return t;
 }
 
@@ -126,19 +131,21 @@ export function filterSpec(f: FilterState, columns: PivotColumn[]): Record<strin
   if (!needsValue(f.op)) return { column: f.column, op: f.op };
   if (f.op === 'between') {
     if (!f.value.trim() || !f.value2.trim()) return null;
-    return { column: f.column, op: f.op, value: [scalar(kind, f.value), scalar(kind, f.value2)] };
+    const ends = [scalar(kind, f.value), scalar(kind, f.value2)];
+    return ends.includes(null) ? null : { column: f.column, op: f.op, value: ends };
   }
   if (f.op === 'in' || f.op === 'not_in') {
     const items = f.value
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean);
-    if (!items.length) return null;
-    return { column: f.column, op: f.op, value: items.map((x) => scalar(kind, x)) };
+    const values = items.map((x) => scalar(kind, x));
+    if (!values.length || values.includes(null)) return null;
+    return { column: f.column, op: f.op, value: values };
   }
   if (!f.value.trim()) return null;
   const v = scalar(kind, f.value);
-  if (typeof v === 'number' && !Number.isFinite(v)) return null;
+  if (v === null) return null;
   return { column: f.column, op: f.op, value: v };
 }
 
@@ -174,9 +181,19 @@ function measureSpec(m: MeasureState): Record<string, unknown> | null {
   return { fn: m.fn, column: m.column };
 }
 
+/** A row with a column whose value is missing or unreadable: running without it would silently cover every row. */
+const badFilter = (list: FilterState[], columns: PivotColumn[]): boolean =>
+  list.some((f) => f.column !== '' && filterSpec(f, columns) === null);
+
 /** Whether the state is complete enough to run, with the first missing piece as a key of `explore:missing.*`. */
 export function missingPiece(s: ExploreState, columns: PivotColumn[]): string | null {
   if (!columns.length) return 'dataset';
+  const filters = [
+    s.filters,
+    ...(s.kind === 'funnel' ? s.steps.map((st) => st.filters) : []),
+    ...(s.kind === 'segment_compare' ? s.segments.map((g) => g.filters) : []),
+  ];
+  if (filters.some((list) => badFilter(list, columns))) return 'filterValue';
   if (s.kind === 'cohort') return !s.entity ? 'entity' : !s.date ? 'date' : null;
   if (s.kind === 'funnel') {
     if (!s.entity) return 'entity';

@@ -70,6 +70,7 @@
     "open": "Mostrar las columnas de {{name}}"
   },
   "visual": {
+    "filterValue": "Escribe en cada filtro un valor válido para su columna (por ejemplo 12,5, o sí / no).",
     "table": "Tabla",
     "pickTable": "Elige una tabla",
     "columns": "Columnas a mostrar",

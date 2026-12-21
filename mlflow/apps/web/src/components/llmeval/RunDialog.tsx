@@ -11,7 +11,7 @@ import type { EvalLimits, EvalSet } from '@/api/llmEval';
 import type { LlmEndpoint } from '@/api/llmEndpoints';
 import { buildChecks } from './checks';
 import type { CheckType } from './checks';
-import { parseNumber } from './format';
+import { readNumber } from '@/lib/numberText';
 
 interface Cand {
   endpoint: string;
@@ -42,8 +42,8 @@ export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStart
   const [budget, setBudget] = useState(String(limits.default_budget_usd));
   const [formError, setFormError] = useState<string | null>(null);
   const start = useMutation({
-    mutationFn: () => {
-      const { checks, error } = buildChecks(types, form);
+    mutationFn: async () => {
+      const { checks, error } = buildChecks(types, form, { absTol: t('eval.run.absTol'), relTol: t('eval.run.relTol') });
       if (error) throw new Error(t(`eval.run.err.${error}`));
       if (!checks.length && !judgeOn) throw new Error(t('eval.run.err.nothing'));
       return evalApi.startRun(set.id, {
@@ -54,7 +54,7 @@ export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStart
         })),
         checks,
         judge: judgeOn ? { endpoint: judgeEp, rubric: rubric.trim(), pass_score: 0.7 } : null,
-        budget_usd: parseNumber(budget) ?? undefined,
+        budget_usd: readNumber(budget, t('eval.run.budget')) ?? undefined,
       });
     },
     onSuccess: (run) => {

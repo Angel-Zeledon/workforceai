@@ -10,9 +10,10 @@ import type {
   KeyPair,
   PrepStep,
 } from '@/api/dataprep';
+import { ListInput } from '@/components/ui/DraftInputs';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
-import { parseValue, valueText } from './recipe.helpers';
+import { valueText } from './recipe.helpers';
 import { useTt } from './tt';
 
 export interface FormProps {
@@ -109,20 +110,13 @@ export function MultiCols({
   const tt = useTt();
   if (columns.length === 0) {
     return (
-      <input
+      <ListInput
         className={INPUT}
         aria-label={label}
         disabled={disabled}
-        value={value.join(', ')}
+        value={value}
         placeholder={tt('prepare.form.columnsComma')}
-        onChange={(e) =>
-          onChange(
-            e.target.value
-              .split(',')
-              .map((x) => x.trim())
-              .filter(Boolean),
-          )
-        }
+        onChange={onChange}
       />
     );
   }
@@ -360,14 +354,24 @@ export function FilterForm({ step, onChange, columnsOf, disabled }: FormProps) {
               onChange={(v) => set(i, { operator: v as FilterOperator, value: v === 'in' || v === 'not_in' ? [] : valueText(c.value) })}
               options={OPERATORS.map((o) => ({ value: o, label: tt(`prepare.filter.op_${o}`) }))}
             />
-            {!noValue && (
+            {!noValue && list && (
+              <ListInput
+                className={INPUT}
+                aria-label={tt('prepare.filter.value')}
+                disabled={disabled}
+                value={Array.isArray(c.value) ? c.value.map(String) : []}
+                placeholder={tt('prepare.filter.listPlaceholder')}
+                onChange={(value) => set(i, { value })}
+              />
+            )}
+            {!noValue && !list && (
               <input
                 className={INPUT}
                 aria-label={tt('prepare.filter.value')}
                 disabled={disabled}
                 value={valueText(c.value)}
-                placeholder={list ? tt('prepare.filter.listPlaceholder') : tt('prepare.filter.value')}
-                onChange={(e) => set(i, { value: parseValue(e.target.value, list) })}
+                placeholder={tt('prepare.filter.value')}
+                onChange={(e) => set(i, { value: e.target.value })}
               />
             )}
           </Row>

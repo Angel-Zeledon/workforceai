@@ -70,6 +70,7 @@
     "open": "Show the columns of {{name}}"
   },
   "visual": {
+    "filterValue": "Write a value the column can hold in every filter (for example 12.5, or yes / no).",
     "table": "Table",
     "pickTable": "Choose a table",
     "columns": "Columns to show",

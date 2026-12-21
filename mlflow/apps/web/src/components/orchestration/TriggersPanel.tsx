@@ -1,3 +1,4 @@
+import { numberFrom } from '@/lib/numberText';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
@@ -27,8 +28,9 @@ export function buildTriggerConfig(
   switch (kind) {
     case 'schedule': {
       if (f.cron.trim()) return { cron: f.cron.trim() };
-      const m = Number(f.intervalMinutes);
-      return { interval_seconds: Math.max(1, Math.round((Number.isFinite(m) ? m : 60) * 60)) };
+      const m = numberFrom(f.intervalMinutes);
+      // Empty, zero or unreadable: no interval, so the form cannot be sent.
+      return m !== null && m > 0 ? { interval_seconds: Math.max(1, Math.round(m * 60)) } : {};
     }
     case 'data_arrival':
       return { data_source_id: f.dataSourceId.trim() };
@@ -57,6 +59,7 @@ export function buildTriggerConfig(
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function triggerFormValid(kind: TriggerKind, config: Record<string, unknown>): boolean {
+  if (kind === 'schedule') return !!config.cron || !!config.interval_seconds;
   if (kind === 'data_arrival') return !!config.data_source_id;
   if (kind === 'git_push') return !!config.repo_id;
   return true;

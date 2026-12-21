@@ -8,6 +8,7 @@ import { llmApi } from '@/api/llmEndpoints';
 import type { LlmEndpoint } from '@/api/llmEndpoints';
 import { llmOptimizerApi } from '@/api/llmOptimizer';
 import type { CacheSettings, OptimizerState, RouteSettings } from '@/api/llmOptimizer';
+import { NumberInput } from '@/components/ui/DraftInputs';
 import { HelpTip } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 import { formatInteger } from '@/i18n/format';
@@ -78,16 +79,16 @@ function CacheCard({ endpoint, state, canWrite }: { endpoint: LlmEndpoint; state
             </select>
           </Row>
           <Row label={t('optimizer.cache.ttl')} help="workspace.llmCacheTtl" htmlFor="oc-ttl">
-            <input id="oc-ttl" type="number" className="input" min={60} max={limits.max_ttl_seconds} value={form.ttl_seconds} onChange={(e) => set({ ttl_seconds: Number(e.target.value) || 3600 })} />
+            <NumberInput id="oc-ttl" whole min={60} max={limits.max_ttl_seconds} value={form.ttl_seconds} onChange={(ttl_seconds) => set({ ttl_seconds })} />
           </Row>
           <Row label={t('optimizer.cache.threshold')} help="workspace.llmCacheThreshold" htmlFor="oc-thr">
-            <input id="oc-thr" type="number" className="input" step={0.01} min={0.8} max={0.999} disabled={form.mode !== 'semantic'} value={form.threshold} onChange={(e) => set({ threshold: Number(e.target.value) || 0.95 })} />
+            <NumberInput id="oc-thr" min={0.8} max={0.999} disabled={form.mode !== 'semantic'} value={form.threshold} onChange={(threshold) => set({ threshold })} />
           </Row>
           <Row label={t('optimizer.cache.maxEntries')} help="workspace.llmCacheEntries" htmlFor="oc-max">
-            <input id="oc-max" type="number" className="input" min={10} max={limits.max_entries} value={form.max_entries} onChange={(e) => set({ max_entries: Number(e.target.value) || 1000 })} />
+            <NumberInput id="oc-max" whole min={10} max={limits.max_entries} value={form.max_entries} onChange={(max_entries) => set({ max_entries })} />
           </Row>
           <Row label={t('optimizer.cache.maxTemperature')} help="workspace.llmCacheTemperature" htmlFor="oc-temp">
-            <input id="oc-temp" type="number" className="input" step={0.1} min={0} max={2} value={form.max_temperature} onChange={(e) => set({ max_temperature: Number(e.target.value) })} />
+            <NumberInput id="oc-temp" min={0} max={2} value={form.max_temperature} onChange={(max_temperature) => set({ max_temperature })} />
           </Row>
         </div>
       )}
@@ -166,10 +167,10 @@ function RouteCard({ endpoint, state, wsId, canWrite }: { endpoint: LlmEndpoint;
             <input id="or-model" className="input font-mono" value={form.cheap_model} maxLength={160} onChange={(e) => set({ cheap_model: e.target.value })} />
           </Row>
           <Row label={t('optimizer.route.maxTokens')} help="workspace.llmRouteSize" htmlFor="or-max">
-            <input id="or-max" type="number" className="input" min={50} value={form.max_input_tokens} onChange={(e) => set({ max_input_tokens: Number(e.target.value) || 1500 })} />
+            <NumberInput id="or-max" whole min={50} value={form.max_input_tokens} onChange={(max_input_tokens) => set({ max_input_tokens })} />
           </Row>
           <Row label={t('optimizer.route.percent')} help="workspace.llmRoutePercent" htmlFor="or-pct">
-            <input id="or-pct" type="number" className="input" min={1} max={100} value={form.percent} onChange={(e) => set({ percent: Math.min(100, Math.max(1, Number(e.target.value) || 100)) })} />
+            <NumberInput id="or-pct" whole min={1} max={100} value={form.percent} onChange={(percent) => set({ percent })} />
           </Row>
           <div className="space-y-1 sm:col-span-2">
             <span className="flex items-center gap-1.5">

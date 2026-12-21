@@ -27,6 +27,7 @@ import {
   type WriteMode,
 } from '@/api/agentrt';
 import { genaiApi, type PromptVersion } from '@/api/genai';
+import { NumberInput } from '@/components/ui/DraftInputs';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { prettySpec } from './lineDiff';
@@ -289,16 +290,14 @@ function GuardrailsEditor({
           {(r === 'toxicity' || r === 'jailbreak') && action !== 'off' ? (
             <div className="w-28">
               <Field label={tt('builder.guard.threshold')} htmlFor={`${id}-th`} help="workspace.agentShipGuardThreshold">
-                <input
+                <NumberInput
                   id={`${id}-th`}
-                  type="number"
                   min={0.05}
                   max={1}
-                  step={0.05}
                   className={inputCls}
                   disabled={disabled}
                   value={cfg.threshold ?? 0.6}
-                  onChange={(e) => update(dir, r, { threshold: Number(e.target.value) })}
+                  onChange={(threshold) => update(dir, r, { threshold })}
                 />
               </Field>
             </div>
@@ -508,7 +507,6 @@ export function SpecForm({
   const memory = spec.memory;
   const rag = spec.rag;
   const set = (patch: Partial<AgentSpec>) => onChange({ ...spec, ...patch });
-  const numberOr = (v: string): number | undefined => (v.trim() === '' ? undefined : Number(v));
 
   return (
     <div className="space-y-6">
@@ -635,19 +633,18 @@ export function SpecForm({
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {LIMIT_KEYS.map(({ key, help, min, max }) => (
             <Field key={key} label={tt(`builder.limit.${key}`)} htmlFor={`spec-${key}`} help={help}>
-              <input
+              <NumberInput
+                whole
                 id={`spec-${key}`}
-                type="number"
                 min={min}
                 max={max}
                 className={inputCls}
                 disabled={disabled}
-                value={limits[key] ?? ''}
-                onChange={(e) => {
-                  const v = numberOr(e.target.value);
+                value={limits[key]}
+                onChange={(n) => set({ limits: { ...(spec.limits ?? {}), [key]: n } })}
+                onEmpty={() => {
                   const next: Partial<AgentLimits> = { ...(spec.limits ?? {}) };
-                  if (v === undefined || Number.isNaN(v)) delete next[key];
-                  else next[key] = Math.trunc(v);
+                  delete next[key];
                   set({ limits: next });
                 }}
               />
@@ -661,19 +658,15 @@ export function SpecForm({
             help="workspace.agentShipBudgetRun"
             hint={tt('builder.budgetRunHint')}
           >
-            <input
+            <NumberInput
               id="spec-budget"
-              type="number"
               min={0}
               max={1000}
-              step={0.01}
               className={inputCls}
               disabled={disabled}
-              value={spec.budget?.max_cost_usd ?? ''}
-              onChange={(e) => {
-                const v = numberOr(e.target.value);
-                set({ budget: v && v > 0 ? { max_cost_usd: v } : undefined });
-              }}
+              value={spec.budget?.max_cost_usd}
+              onChange={(n) => set({ budget: n > 0 ? { max_cost_usd: n } : undefined })}
+              onEmpty={() => set({ budget: undefined })}
             />
           </Field>
         </div>
@@ -697,15 +690,15 @@ export function SpecForm({
         {memory ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={tt('builder.memory.threadMessages')} htmlFor="spec-thread-msgs" help="workspace.agentShipThreadMessages">
-              <input
+              <NumberInput
+                whole
                 id="spec-thread-msgs"
-                type="number"
                 min={0}
                 max={50}
                 className={inputCls}
                 disabled={disabled}
                 value={memory.thread_messages ?? 10}
-                onChange={(e) => set({ memory: { ...memory, thread_messages: Math.trunc(Number(e.target.value) || 0) } })}
+                onChange={(thread_messages) => set({ memory: { ...memory, thread_messages } })}
               />
             </Field>
             <div className="space-y-1">
@@ -732,29 +725,27 @@ export function SpecForm({
             {memory.long_term ? (
               <>
                 <Field label={tt('builder.memory.recallK')} htmlFor="spec-recall" help="workspace.agentShipRecallK">
-                  <input
+                  <NumberInput
+                    whole
                     id="spec-recall"
-                    type="number"
                     min={0}
                     max={10}
                     className={inputCls}
                     disabled={disabled}
                     value={memory.recall_k ?? 3}
-                    onChange={(e) => set({ memory: { ...memory, recall_k: Math.trunc(Number(e.target.value) || 0) } })}
+                    onChange={(recall_k) => set({ memory: { ...memory, recall_k } })}
                   />
                 </Field>
                 <Field label={tt('builder.memory.retention')} htmlFor="spec-retention" help="workspace.agentShipRetention">
-                  <input
+                  <NumberInput
+                    whole
                     id="spec-retention"
-                    type="number"
                     min={1}
                     max={3650}
                     className={inputCls}
                     disabled={disabled}
                     value={memory.retention_days ?? 90}
-                    onChange={(e) =>
-                      set({ memory: { ...memory, retention_days: Math.max(1, Math.trunc(Number(e.target.value) || 1)) } })
-                    }
+                    onChange={(retention_days) => set({ memory: { ...memory, retention_days } })}
                   />
                 </Field>
               </>
@@ -797,15 +788,15 @@ export function SpecForm({
             {rag ? (
               <div className="w-28">
                 <Field label={tt('builder.rag.topK')} htmlFor="spec-topk" help="workspace.agentShipRagTopK">
-                  <input
+                  <NumberInput
+                    whole
                     id="spec-topk"
-                    type="number"
                     min={1}
                     max={10}
                     className={inputCls}
                     disabled={disabled}
                     value={rag.top_k ?? 4}
-                    onChange={(e) => set({ rag: { ...rag, top_k: Math.max(1, Math.trunc(Number(e.target.value) || 1)) } })}
+                    onChange={(top_k) => set({ rag: { ...rag, top_k } })}
                   />
                 </Field>
               </div>

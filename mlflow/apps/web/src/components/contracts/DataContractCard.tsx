@@ -11,10 +11,10 @@ import { Switch } from '@/components/ui/Switch';
 import { ErrorLine, Field, inputCls, monoCls, statusPill, useT } from '@/components/transforms/common';
 import { FreshnessPill } from '@/components/transforms/FreshnessPill';
 import { currentLanguage } from '@/i18n';
+import { readNumber, readWhole } from '@/lib/numberText';
 import { formatDateTime } from '@/i18n/format';
 import { useConfirmAction } from '@/components/useConfirmAction';
 
-const num = (s: string): number | undefined => (s.trim() === '' || !Number.isFinite(Number(s)) ? undefined : Number(s));
 const txt = (n: number | undefined) => (n === undefined ? '' : String(n));
 
 export interface ContractForm {
@@ -29,14 +29,22 @@ export interface ContractForm {
 
 /** The form's fields as a contract document (empty fields are left out). Pure, tested. */
 // eslint-disable-next-line react-refresh/only-export-components -- shared helper, same practice as the rest of the app
-export function buildSpec(f: ContractForm): ContractSpec {
+export function buildSpec(
+  f: ContractForm,
+  labels = { minRows: 'min_rows', maxRows: 'max_rows', change: 'max_row_change_pct', sla: 'freshness_sla_hours', maxAge: 'max_age_hours' },
+): ContractSpec {
   const cols = JSON.parse(f.columns || '[]') as ContractSpec['columns'];
+  const minRows = readWhole(f.minRows, labels.minRows);
+  const maxRows = readWhole(f.maxRows, labels.maxRows);
+  const change = readNumber(f.change, labels.change);
+  const sla = readNumber(f.sla, labels.sla);
+  const maxAge = readNumber(f.maxAge, labels.maxAge);
   const spec: ContractSpec = {
-    ...(num(f.minRows) !== undefined ? { min_rows: num(f.minRows) } : {}),
-    ...(num(f.maxRows) !== undefined ? { max_rows: num(f.maxRows) } : {}),
-    ...(num(f.change) !== undefined ? { max_row_change_pct: num(f.change) } : {}),
-    ...(num(f.sla) !== undefined ? { freshness_sla_hours: num(f.sla) } : {}),
-    ...(num(f.maxAge) !== undefined ? { max_age_hours: num(f.maxAge) } : {}),
+    ...(minRows !== null ? { min_rows: minRows } : {}),
+    ...(maxRows !== null ? { max_rows: maxRows } : {}),
+    ...(change !== null ? { max_row_change_pct: change } : {}),
+    ...(sla !== null ? { freshness_sla_hours: sla } : {}),
+    ...(maxAge !== null ? { max_age_hours: maxAge } : {}),
     ...(f.dateColumn.trim() ? { date_column: f.dateColumn.trim() } : {}),
     ...(cols && cols.length ? { columns: cols } : {}),
   };
@@ -90,10 +98,17 @@ export function DataContractCard({ dataSourceId, canWrite }: { dataSourceId: str
     mutationFn: () => {
       let spec: ContractSpec;
       try {
-        spec = buildSpec(f);
-      } catch {
-        setLocalError(tt('contract.columnsJsonError'));
-        return Promise.reject(new Error(tt('contract.columnsJsonError')));
+        spec = buildSpec(f, {
+          minRows: tt('contract.minRows'),
+          maxRows: tt('contract.maxRows'),
+          change: tt('contract.change'),
+          sla: tt('contract.sla'),
+          maxAge: tt('contract.maxAge'),
+        });
+      } catch (e) {
+        const message = e instanceof SyntaxError ? tt('contract.columnsJsonError') : (e as Error).message;
+        setLocalError(message);
+        return Promise.reject(new Error(message));
       }
       setLocalError(null);
       return contractsApi.put(dataSourceId, { spec, alerts, check_on_refresh: onRefresh });

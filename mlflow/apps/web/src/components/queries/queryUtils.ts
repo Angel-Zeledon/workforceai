@@ -1,3 +1,4 @@
+import { booleanFrom, numberFrom } from '@/lib/numberText';
 import type {
   QueryAggFn,
   QueryColumn,
@@ -127,11 +128,24 @@ export const FILTER_OPS: QueryFilterOp[] = [
 export const AGG_FUNCS: QueryAggFn[] = ['count', 'sum', 'avg', 'min', 'max', 'count_distinct'];
 
 const typed = (raw: string, type: QueryColumnType | undefined): unknown => {
-  const t = raw.trim();
-  if ((type === 'integer' || type === 'number') && t !== '' && Number.isFinite(Number(t))) return Number(t);
-  if (type === 'boolean') return t.toLowerCase() === 'true';
+  if (type === 'integer' || type === 'number') {
+    const n = numberFrom(raw);
+    return n === null || Number.isNaN(n) ? raw : n;
+  }
+  if (type === 'boolean') return booleanFrom(raw) ?? raw;
   return raw;
 };
+
+/** Whether a filter with a column has a missing or unreadable value: it would silently match the wrong rows. */
+export function badFilter(f: BuilderFilter, columns: QueryColumn[]): boolean {
+  if (!f.column || f.op === 'is_null' || f.op === 'not_null' || f.param) return false;
+  const type = columns.find((c) => c.name === f.column)?.type;
+  const values =
+    f.op === 'between' ? [f.value, f.value2] : f.op === 'in' || f.op === 'not_in' ? f.value.split(',').filter((v) => v.trim() !== '') : [f.value];
+  if (!values.length || values.some((v) => v.trim() === '')) return true;
+  if (type === 'integer' || type === 'number') return values.some((v) => Number.isNaN(numberFrom(v)));
+  return type === 'boolean' && values.some((v) => booleanFrom(v) === null);
+}
 
 function filterValue(f: BuilderFilter, type: QueryColumnType | undefined): QueryFilter['value'] {
   if (f.op === 'is_null' || f.op === 'not_null') return undefined;

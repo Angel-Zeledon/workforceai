@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { QUERY_PARAM_TYPES, type QueryParamDef, type QueryParamType } from '@/api/queryTypes';
+import { ListInput } from '@/components/ui/DraftInputs';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { defaultText, isListType } from './queryUtils';
@@ -55,17 +56,23 @@ export function ParamsPanel({ defs, values, onDefs, onValues }: Props) {
                 placeholder={defaultText(d) ? `${t('params.default')}: ${defaultText(d)}` : ''}
                 onChange={(e) => onValues({ ...values, [d.name]: e.target.value })}
               />
-              <input
-                aria-label={t('params.defaultFor', { name: d.name })}
-                className={INPUT}
-                value={defaultText(d)}
-                placeholder={t('params.default')}
-                onChange={(e) =>
-                  patch(d.name, {
-                    default: e.target.value === '' ? undefined : isListType(d.type) ? e.target.value.split(',').map((s) => s.trim()).filter(Boolean) : e.target.value,
-                  })
-                }
-              />
+              {isListType(d.type) ? (
+                <ListInput
+                  aria-label={t('params.defaultFor', { name: d.name })}
+                  className={INPUT}
+                  value={Array.isArray(d.default) ? d.default.map(String) : []}
+                  placeholder={t('params.default')}
+                  onChange={(list) => patch(d.name, { default: list.length ? list : undefined })}
+                />
+              ) : (
+                <input
+                  aria-label={t('params.defaultFor', { name: d.name })}
+                  className={INPUT}
+                  value={defaultText(d)}
+                  placeholder={t('params.default')}
+                  onChange={(e) => patch(d.name, { default: e.target.value === '' ? undefined : e.target.value })}
+                />
+              )}
             </li>
           ))}
         </ul>

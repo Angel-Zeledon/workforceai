@@ -10,7 +10,8 @@ import { errorMessage } from '@/api/client';
 import { evalApi } from '@/api/llmEval';
 import type { MonitorSettings } from '@/api/llmEval';
 import { formatDateTime, formatInteger } from '@/i18n/format';
-import { parseNumber, rate } from './format';
+import { rate } from './format';
+import { readNumber, readWhole } from '@/lib/numberText';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Tt = (key: string, options?: Record<string, unknown>) => string;
@@ -39,7 +40,7 @@ function SettingsForm({ endpointId, s, isAdmin }: { endpointId: string; s: Monit
   const [minCalls, setMinCalls] = useState(String(s.min_calls));
   const [localError, setLocalError] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       let json_schema: Record<string, unknown> | null = null;
       if (schema.trim()) {
         try {
@@ -50,10 +51,10 @@ function SettingsForm({ endpointId, s, isAdmin }: { endpointId: string; s: Monit
       }
       return evalApi.putSettings(endpointId, {
         json_schema,
-        sample_rate: sampling ? (parseNumber(rateStr) ?? 0) : 0,
-        sample_retention_days: parseNumber(days) ?? 7,
-        min_calls: parseNumber(minCalls) ?? 20,
-        ...Object.fromEntries(THRESHOLDS.map((k) => [k, parseNumber(th[k] ?? '')])),
+        sample_rate: sampling ? (readNumber(rateStr, t('quality.settings.rate')) ?? 0) : 0,
+        sample_retention_days: readWhole(days, t('quality.settings.retention')) ?? 7,
+        min_calls: readWhole(minCalls, t('quality.settings.minCalls')) ?? 20,
+        ...Object.fromEntries(THRESHOLDS.map((k) => [k, readNumber(th[k] ?? '', t(`quality.settings.${k}`))])),
       });
     },
     onSuccess: () => {

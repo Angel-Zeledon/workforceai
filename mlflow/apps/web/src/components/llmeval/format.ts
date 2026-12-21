@@ -27,7 +27,4 @@ export function bestCandidate(cands: EvalCandidate[]): EvalCandidate | null {
   })[0]!;
 }
 
-export const parseNumber = (v: string): number | null => {
-  const n = Number(v);
-  return v.trim() !== '' && Number.isFinite(n) ? n : null;
-};
+

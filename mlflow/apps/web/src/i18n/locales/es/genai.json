@@ -1117,6 +1117,7 @@
     },
     "budget": {
       "intro": "Un tope mensual al gasto en modelos de este agente (mes UTC). Al alcanzarlo, se rechazan las ejecuciones nuevas hasta el mes siguiente o hasta que lo subas.",
+      "negative": "El presupuesto no puede ser negativo. Escribe 0 o déjalo vacío para quitar el tope.",
       "spent": "Gasto de este mes",
       "current": "Presupuesto mensual",
       "none": "Sin presupuesto",

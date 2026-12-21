@@ -1,5 +1,5 @@
 import type { EvalCheck } from '@/api/llmEval';
-import { parseNumber } from './format';
+import { readNumber } from '@/lib/numberText';
 
 export type CheckType = EvalCheck['type'];
 
@@ -7,6 +7,7 @@ export type CheckType = EvalCheck['type'];
 export function buildChecks(
   types: Set<CheckType>,
   form: { pattern: string; contains: string; schema: string; absTol: string; relTol: string },
+  labels: { absTol: string; relTol: string } = { absTol: 'abs_tol', relTol: 'rel_tol' },
 ): { checks: EvalCheck[]; error?: 'schema' | 'pattern' } {
   const checks: EvalCheck[] = [];
   for (const type of ['exact', 'contains', 'regex', 'json_valid', 'json_schema', 'numeric'] as CheckType[]) {
@@ -24,7 +25,7 @@ export function buildChecks(
         return { checks, error: 'schema' };
       }
     } else if (type === 'numeric') {
-      checks.push({ type, abs_tol: parseNumber(form.absTol) ?? 0, rel_tol: parseNumber(form.relTol) ?? 0 });
+      checks.push({ type, abs_tol: readNumber(form.absTol, labels.absTol) ?? 0, rel_tol: readNumber(form.relTol, labels.relTol) ?? 0 });
     } else {
       checks.push({ type });
     }

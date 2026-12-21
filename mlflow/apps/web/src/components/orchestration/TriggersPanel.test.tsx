@@ -35,6 +35,14 @@ describe('buildTriggerConfig', () => {
       rule_id: 'r1',
     });
   });
+  it('never turns an empty or unreadable interval into a trigger that fires every second', () => {
+    for (const intervalMinutes of ['', '0', '-5', 'abc']) {
+      const config = buildTriggerConfig('schedule', { ...form, cron: '', intervalMinutes });
+      expect(config).toEqual({});
+      expect(triggerFormValid('schedule', config)).toBe(false);
+    }
+    expect(buildTriggerConfig('schedule', { ...form, cron: '', intervalMinutes: '1,5' })).toEqual({ interval_seconds: 90 });
+  });
   it('knows which kinds need a field', () => {
     expect(triggerFormValid('data_arrival', {})).toBe(false);
     expect(triggerFormValid('git_push', { repo_id: 'r' })).toBe(true);

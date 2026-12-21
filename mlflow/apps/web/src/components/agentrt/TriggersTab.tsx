@@ -11,6 +11,7 @@ import {
   type TriggerFireResult,
   type TriggerKind,
 } from '@/api/agentrt';
+import { NumberInput } from '@/components/ui/DraftInputs';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
@@ -145,13 +146,13 @@ function TriggerDialog({
               </Field>
             ) : (
               <Field label={tt('triggers.intervalSeconds')} htmlFor="trg-interval" help="workspace.agentShipTriggerSchedule">
-                <input
+                <NumberInput
+                  whole
                   id="trg-interval"
-                  type="number"
                   min={60}
                   className={inputCls}
                   value={interval}
-                  onChange={(e) => setIntervalSec(Math.max(60, Math.trunc(Number(e.target.value) || 60)))}
+                  onChange={setIntervalSec}
                 />
               </Field>
             )}
@@ -219,14 +220,14 @@ function TriggerDialog({
             </select>
           </Field>
           <Field label={tt('triggers.minInterval')} htmlFor="trg-min" help="workspace.agentShipTriggerMinInterval">
-            <input
+            <NumberInput
+              whole
               id="trg-min"
-              type="number"
               min={0}
               max={86400}
               className={inputCls}
               value={minInterval}
-              onChange={(e) => setMinInterval(Math.max(0, Math.min(86400, Math.trunc(Number(e.target.value) || 0))))}
+              onChange={setMinInterval}
             />
           </Field>
         </div>

@@ -14,6 +14,7 @@ import type {
 } from '@/api/dashboardTypes';
 import { GROUPED_KINDS } from '@/components/dashboards/dashboards.helpers';
 import { cleanMobile, toneColor, TONES } from '@/components/dashboards/depth.helpers';
+import { ListInput } from '@/components/ui/DraftInputs';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { Select } from '@/components/ui/Select';
@@ -213,8 +214,8 @@ export function PanelOptions({ panel, set, schema, calcs, dashboards, resultSeri
               <label className="sr-only" htmlFor="po-combo">
                 {t('combo.title')}
               </label>
-              <input id="po-combo" className={INPUT} value={(panel.line_series ?? []).join(', ')} placeholder={t('combo.placeholder')} onChange={(e) => {
-                const list = e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
+              <ListInput id="po-combo" className={INPUT} value={panel.line_series ?? []} placeholder={t('combo.placeholder')} onChange={(typed) => {
+                const list = typed.slice(0, 6);
                 set({ line_series: list.length ? list : undefined });
               }} />
               <p className="mt-1 text-xs text-ink-500">{t('combo.hint')}</p>

@@ -23,6 +23,7 @@ import {
   type ToolRisk,
   type WriteMode,
 } from '@/api/agentrt';
+import { NumberInput } from '@/components/ui/DraftInputs';
 import { Dialog } from '@/components/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
@@ -237,14 +238,14 @@ function NewAgentDialog({ wsId, open, onClose }: { wsId: string; open: boolean; 
           <HelpLabel htmlFor="agent-max-steps" help="workspace.agentLimits">
             {t('agents.fields.maxSteps')}
           </HelpLabel>
-          <input
+          <NumberInput
+            whole
             id="agent-max-steps"
-            type="number"
             min={1}
             max={50}
             className="input max-w-[8rem]"
             value={maxSteps}
-            onChange={(e) => setMaxSteps(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+            onChange={setMaxSteps}
           />
         </div>
         {create.isError && <ErrorBanner error={create.error} />}

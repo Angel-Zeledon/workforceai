@@ -1117,6 +1117,7 @@
     },
     "budget": {
       "intro": "A monthly cap on this agent's model spend (UTC month). When it is reached, new runs are refused until next month or until you raise it.",
+      "negative": "The budget cannot be negative. Type 0 or leave it empty to remove the limit.",
       "spent": "Spent this month",
       "current": "Monthly budget",
       "none": "No budget",

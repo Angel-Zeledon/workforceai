@@ -45,7 +45,16 @@ OPS = (
     "not_null",
 )
 _COMPARE = {"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
-_IDENT = re.compile(r"[A-Za-z_0-9](?:[A-Za-z_0-9 \-]{0,126}[A-Za-z_0-9])?")
+# Real column names: "año fiscal", "Precio (€)", "a/b". What stays out is what could close
+# the quoted name or be read as something else: quotes, brackets, backslash, ";", ":" (a
+# parameter), "%" and "?" (driver placeholders), control characters and comment marks.
+_NAME = re.compile(r"(?! )[^\"'`\[\]\\;:%?\x00-\x1f\x7f]{1,128}(?<! )")
+
+
+def _is_name(value: str) -> bool:
+    return bool(_NAME.fullmatch(value)) and value.isprintable() and "--" not in value and "/*" not in value
+
+
 _ALIAS = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 _BACKTICK = frozenset({"mysql", "bigquery", "spark", "databricks"})
 _NO_ESCAPE_LIKE = frozenset({"bigquery", "spark", "databricks"})
@@ -72,7 +81,7 @@ def quote(name: str, dialect: str) -> str:
 
 
 def _column(value: Any, field: str, dialect: str) -> str:
-    if not isinstance(value, str) or not _IDENT.fullmatch(value) or "--" in value:
+    if not isinstance(value, str) or not _is_name(value):
         raise _invalid(field, "bad_name")
     return quote(value, dialect)
 
@@ -248,7 +257,7 @@ def compile_spec(spec: Any, dialect: str, parameters: list[dict[str, Any]] | Non
         direction = str(o.get("direction", "asc")).lower()
         if direction not in ("asc", "desc"):
             raise _invalid(f"{field}.direction", "bad_operator")
-        if by not in outputs and (grouping or not _IDENT.fullmatch(str(by))):
+        if by not in outputs and (grouping or not _is_name(str(by))):
             raise _invalid(f"{field}.by", "unknown_column")
         order_sql.append(f"{_column(by, f'{field}.by', dialect)} {direction.upper()}")
 
