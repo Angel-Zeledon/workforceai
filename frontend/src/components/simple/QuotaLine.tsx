@@ -8,7 +8,7 @@ import { noticeOf, type QuotaMine } from "@/lib/personQuotaLogic";
 /**
  * One discreet line above the chat box, only when the person is close to their monthly quota (80%) or has used it up.
  * Nothing is shown otherwise: no permanent counter. At 100% new messages do not start; what already runs continues,
- * and "Pedir más a mi responsable" lands in the leader's "Te necesitan".
+ * and "Pedir más" lands in the administrators' "Te necesitan".
  */
 export function QuotaLine() {
   const { t } = useT();

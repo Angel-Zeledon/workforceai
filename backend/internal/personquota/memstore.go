@@ -13,10 +13,11 @@ type MemStore struct {
 	ov   map[string]map[string]float64 // org -> person -> usd
 	ex   map[string]map[string]float64 // org|month -> person -> usd
 	reqs map[string][]Request
+	dept map[string]map[string]float64 // org -> office -> usd
 }
 
 func NewMemStore() *MemStore {
-	return &MemStore{cfg: map[string]Config{}, ov: map[string]map[string]float64{}, ex: map[string]map[string]float64{}, reqs: map[string][]Request{}}
+	return &MemStore{cfg: map[string]Config{}, ov: map[string]map[string]float64{}, ex: map[string]map[string]float64{}, reqs: map[string][]Request{}, dept: map[string]map[string]float64{}}
 }
 
 func (m *MemStore) Config(_ context.Context, org string) (Config, error) {
@@ -56,6 +57,30 @@ func (m *MemStore) DeleteOverride(_ context.Context, org, person string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.ov[org], person)
+	return nil
+}
+
+func (m *MemStore) DeptQuotas(_ context.Context, org string) (map[string]float64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]float64{}
+	for k, v := range m.dept[org] {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (m *MemStore) SetDeptQuota(_ context.Context, org, office string, usd *float64, _ string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if usd == nil {
+		delete(m.dept[org], office)
+		return nil
+	}
+	if m.dept[org] == nil {
+		m.dept[org] = map[string]float64{}
+	}
+	m.dept[org][office] = *usd
 	return nil
 }
 

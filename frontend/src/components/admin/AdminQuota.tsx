@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { personQuotaApi } from "@/lib/personQuotaApi";
-import { fieldOf, isDirty, money, parseAmount, quotaBar, toneOf, type QuotaPerson } from "@/lib/personQuotaLogic";
+import { deptField, fieldOf, isDirty, money, originOf, parseAmount, quotaBar, toneOf, type QuotaDept, type QuotaPerson } from "@/lib/personQuotaLogic";
 import { useNeedsYou } from "@/lib/needsYou";
 import { alertsText, parseAlerts } from "@/lib/budgetCapsLogic";
 import { Btn } from "../ui";
@@ -45,8 +45,43 @@ function PersonRow({ p, onDone, onError }: { p: QuotaPerson; onDone: () => void;
   );
 }
 
-/** Use per person against their monthly quota. The direction sees everybody and sets the default and the leaders' maximum;
- * a leader sees (and sets, within that maximum) the people of their departments. Renders nothing for anybody else. */
+/** The monthly limit of each account of one department: an administrator changes it, its leader may ask for more. */
+function DeptRow({ d, all, canEdit, onDone, onError }: { d: QuotaDept; all: QuotaDept[]; canEdit: boolean; onDone: () => void; onError: (e: unknown) => void }) {
+  const { t } = useT();
+  const own = deptField(d);
+  const [v, setV] = useState(fieldOf(own));
+  const [note, setNote] = useState<string | null>(null);
+  const parsed = parseAmount(v, true);
+  const o = originOf(d, all);
+  const run = async (f: () => Promise<void>) => { try { await f(); onDone(); } catch (e) { onError(e); } };
+  return (
+    <tr data-testid={`quota-dept-${d.office_id}`} className="border-t border-line align-top">
+      <td className={tdCls}><b>{d.name}</b></td>
+      <td className={tdCls}>
+        {d.effective_usd > 0 ? money(d.effective_usd) : <span className="text-mute">{t("quota.none")}</span>}
+        <span className="block text-[11px] text-mute">{o.kind === "above" && !o.name ? t("quota.from.aboveUnnamed") : t(`quota.from.${o.kind}`, { name: o.kind === "above" ? o.name : "" })}</span>
+      </td>
+      <td className={tdCls}>
+        {canEdit ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label={t("quota.dept.fieldOf", { name: d.name })} className={`${inputCls} w-32`} type="number" min={0} step="1" placeholder={t("quota.dept.follow")} value={v} onChange={(e) => setV(e.target.value)} />
+            <Btn kind="primary" disabled={!isDirty(own, v)} onClick={() => run(() => personQuotaApi.setDepartment(d.office_id, parsed.ok ? parsed.value : null))}>{t("adm.spend.save")}</Btn>
+          </div>
+        ) : d.asked ? <span data-testid={`quota-dept-asked-${d.office_id}`} className="text-mute">{t("quota.dept.asked")}</span>
+          : note === null ? <Btn data-testid={`quota-dept-ask-${d.office_id}`} onClick={() => setNote("")}>{t("quota.dept.ask")}</Btn> : (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-0 flex-1 basis-48 text-[12px] text-ink2">{t("quota.dept.why")}
+                <input className={`${inputCls} mt-1 block w-full`} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+              <Btn kind="primary" data-testid={`quota-dept-send-${d.office_id}`} onClick={() => run(() => personQuotaApi.askDepartment(d.office_id, note))}>{t("quota.dept.send")}</Btn>
+            </div>
+          )}
+      </td>
+    </tr>
+  );
+}
+
+/** What each account spends against its monthly limit, and the limit of each department. Only an administrator account sets
+ * limits (the server says so in `can_edit_config`); a leader sees their departments and may ask for more. Nothing for others. */
 export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
   const { t } = useT();
   const errText = useErrText();
@@ -54,47 +89,54 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
   const [bad, setBad] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [def, setDef] = useState<string | null>(null);
-  const [max, setMax] = useState<string | null>(null);
   const [al, setAl] = useState<string | null>(null);
   // voice / typed control (the company-wide limits; saving is a confirmed action, never a fill)
   const hi = useAssistForm("budget-limits", {
     enabled: !!data?.can_edit_config && !officeId,
     values: {
       default_usd: def ?? (data && data.config.default_usd > 0 ? String(data.config.default_usd) : ""),
-      leader_max_usd: max ?? (data && data.config.leader_max_usd > 0 ? String(data.config.leader_max_usd) : ""),
       alert_pcts: al ?? (data ? alertsText(data.config.alert_pcts) : ""),
     },
-    set: { default_usd: setDef, leader_max_usd: setMax, alert_pcts: setAl },
+    set: { default_usd: setDef, alert_pcts: setAl },
     actions: { save: () => saveCfg() },
   });
   if (!data) return err ? <Notice kind="err">{err}</Notice> : null;
   const fail = (e: unknown) => { setMsg(null); setBad(errText(e)); };
   const done = () => { setBad(null); setMsg(t("adm.saved")); reload(); };
+  const depts = officeId ? data.departments.filter((d) => d.office_id === officeId) : data.departments;
   const people = officeId ? data.people.filter((p) => p.office_id === officeId) : data.people;
   const dv = def ?? (data.config.default_usd > 0 ? String(data.config.default_usd) : "");
-  const mv = max ?? (data.config.leader_max_usd > 0 ? String(data.config.leader_max_usd) : "");
-  const dp = parseAmount(dv), mp = parseAmount(mv);
+  const dp = parseAmount(dv);
   const av = al ?? alertsText(data.config.alert_pcts);
   const ap = parseAlerts(av);
   const saveCfg = async () => {
-    if (!dp.ok || !mp.ok) return;
+    if (!dp.ok) return;
     if (ap === null) return;
-    try { await personQuotaApi.setConfig({ default_usd: dp.value ?? 0, leader_max_usd: mp.value ?? 0, alert_pcts: ap }); setDef(null); setMax(null); setAl(null); done(); } catch (e) { fail(e); }
+    try { await personQuotaApi.setConfig({ default_usd: dp.value ?? 0, alert_pcts: ap }); setDef(null); setAl(null); done(); } catch (e) { fail(e); }
   };
   const refreshNeeds = () => { void useNeedsYou.getState().loadCount(); };
   return (
-    <Panel title={t("quota.title")} body={t(data.can_edit_config ? "quota.body.direction" : "quota.body.leader", { max: money(data.ceiling_usd) })}>
+    <Panel title={t("quota.title")} body={t(data.can_edit_config ? "quota.body.direction" : "quota.body.leader")}>
       {bad && <Notice kind="err">{bad}</Notice>}
       {msg && <Notice kind="ok">{msg}</Notice>}
       {data.can_edit_config && !officeId && (
         <div data-testid="quota-config" className="mb-3 flex flex-wrap items-end gap-3">
           <label className="text-[12px] text-ink2">{t("quota.default")}
             <input className={`${inputCls} mt-1 block w-36 ${hi("default_usd")}`} type="number" min={0} step="1" placeholder={t("quota.none")} value={dv} onChange={(e) => setDef(e.target.value)} /></label>
-          <label className="text-[12px] text-ink2">{t("quota.leaderMax")}
-            <input className={`${inputCls} mt-1 block w-36 ${hi("leader_max_usd")}`} type="number" min={0} step="1" placeholder={t("quota.sameAsDefault")} value={mv} onChange={(e) => setMax(e.target.value)} /></label>
           <label className="text-[12px] text-ink2">{t("quota.alerts")}
             <input data-testid="quota-alerts" aria-invalid={ap === null} className={`${inputCls} mt-1 block w-36 ${ap === null ? "border-err" : ""} ${hi("alert_pcts")}`} placeholder="80, 100" value={av} onChange={(e) => setAl(e.target.value)} /></label>
-          <Btn kind="primary" disabled={!dp.ok || !mp.ok || ap === null || (def === null && max === null && al === null)} onClick={saveCfg}>{t("adm.spend.save")}</Btn>
+          <Btn kind="primary" disabled={!dp.ok || ap === null || (def === null && al === null)} onClick={saveCfg}>{t("adm.spend.save")}</Btn>
+        </div>
+      )}
+      {depts.length > 0 && (
+        <div className="mb-3 overflow-x-auto rounded-lg border border-line wf-scroll-x">
+          <table data-testid="quota-departments" className="w-full min-w-[560px] border-collapse">
+            <thead className="bg-panel2"><tr>
+              <th className={thCls}>{t("quota.dept")}</th><th className={thCls}>{t("quota.dept.limit")}</th>
+              <th className={thCls}>{t(data.can_edit_config ? "quota.dept.own" : "quota.dept.more")}</th>
+            </tr></thead>
+            <tbody>{depts.map((d) => <DeptRow key={`${d.office_id}:${d.own_usd}:${d.asked}`} d={d} all={data.departments} canEdit={data.can_edit_config} onDone={() => { done(); refreshNeeds(); }} onError={fail} />)}</tbody>
+          </table>
         </div>
       )}
       {people.length === 0 ? <p className="text-[12.5px] text-mute">{t("quota.noPeople")}</p> : (
@@ -113,18 +155,19 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
   );
 }
 
-/** In "Te necesitan": the leader answers a request for more quota by adding to this month. */
-export function QuotaDecision({ id, onAnswered, onError }: { id: string; onAnswered: () => void; onError: (e: unknown) => void }) {
+/** In "Te necesitan": an administrator answers a request for more: an extra for this month (an account) or the new monthly
+ * limit of every account (a department). */
+export function QuotaDecision({ id, scope, onAnswered, onError }: { id: string; scope: "account" | "department"; onAnswered: () => void; onError: (e: unknown) => void }) {
   const { t } = useT();
-  const [extra, setExtra] = useState("5");
+  const [extra, setExtra] = useState(scope === "department" ? "" : "5");
   const [busy, setBusy] = useState(false);
   const p = parseAmount(extra);
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); onAnswered(); } catch (e) { onError(e); } setBusy(false); };
   return (
     <div data-testid={`quota-decision-${id}`} className="flex flex-wrap items-end gap-2">
-      <label className="text-[12px] text-ink2">{t("quota.addUsd")}
+      <label className="text-[12px] text-ink2">{t(scope === "department" ? "quota.newLimit" : "quota.addUsd")}
         <input className={`${inputCls} mt-1 block w-24`} type="number" min={1} step="1" value={extra} onChange={(e) => setExtra(e.target.value)} /></label>
-      <Btn kind="primary" disabled={busy || !p.ok || !p.value} data-testid={`quota-approve-${id}`} onClick={() => run(() => personQuotaApi.approve(id, p.ok ? p.value ?? 0 : 0))}>{t("quota.approve")}</Btn>
+      <Btn kind="primary" disabled={busy || !p.ok || !p.value} data-testid={`quota-approve-${id}`} onClick={() => run(() => personQuotaApi.approve(id, scope, p.ok ? p.value ?? 0 : 0))}>{t(scope === "department" ? "quota.approveLimit" : "quota.approve")}</Btn>
       <Btn kind="ghost" disabled={busy} data-testid={`quota-deny-${id}`} onClick={() => run(() => personQuotaApi.deny(id))}>{t("quota.deny")}</Btn>
     </div>
   );

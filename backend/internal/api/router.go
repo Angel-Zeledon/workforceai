@@ -559,6 +559,9 @@ func NewRouter(d Deps) http.Handler {
 	if d.ModelPolicy != nil && d.Offices != nil && d.ModelPolicy.OfficeTree == nil {
 		d.ModelPolicy.OfficeTree = OfficeTree(d.Offices) // the tree the department ceilings of the model routing go down
 	}
+	if d.PersonQuota != nil && d.Offices != nil && d.PersonQuota.Branches == nil {
+		d.PersonQuota.Branches = d.Offices.AccountBranches // the limit of an account follows its department
+	}
 	if d.AgentBuilderStore != nil {
 		s.builder = s.newAgentBuilder()
 	}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { noticeOf, quotaBar, toneOf, parseAmount, fieldOf, isDirty, money } from "./personQuotaLogic.ts";
+import { noticeOf, quotaBar, toneOf, parseAmount, fieldOf, isDirty, money, originOf, deptField } from "./personQuotaLogic.ts";
 
 test("the notice appears only when the quota is close or used up", () => {
   assert.equal(noticeOf({ state: "none" }), null);
@@ -44,4 +44,17 @@ test("a person's field and whether it changed", () => {
 test("money", () => {
   assert.equal(money(8.4), "$8.40");
   assert.equal(money(0), "$0.00");
+});
+
+test("whose limit the accounts of a department follow", () => {
+  const all = [{ office_id: "rh", name: "RR. HH." }, { office_id: "nomina", name: "Nómina" }];
+  assert.deepEqual(originOf({ office_id: "rh", from: "rh" }, all), { kind: "own" });
+  assert.deepEqual(originOf({ office_id: "nomina", from: "rh" }, all), { kind: "above", name: "RR. HH." });
+  assert.deepEqual(originOf({ office_id: "nomina", from: "rh" }, []), { kind: "above", name: "" }); // a leader does not see the one above
+  assert.deepEqual(originOf({ office_id: "rh", from: "company" }, all), { kind: "company" });
+});
+
+test("the field of a department: its own limit, or empty when it follows another", () => {
+  assert.deepEqual(deptField({ own_usd: null }), { custom: false, base_usd: 0 });
+  assert.deepEqual(deptField({ own_usd: 40 }), { custom: true, base_usd: 40 });
 });

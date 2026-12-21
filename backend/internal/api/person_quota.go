@@ -19,17 +19,20 @@ import (
 	"aiworkforce/backend/internal/personquota"
 )
 
-// Monthly quota per person (internal/personquota). The direction sets the default and the exceptions; a leader sets
-// those of the people of their department within the ceiling the direction allows; the person sees a kind notice at 80%
-// and cannot START new work at 100% (running work is never cut) but can ask their leader for more, which lands in
-// "Te necesitan" of the leader (or of the direction when the department has none).
+// Monthly quota per account (internal/personquota). Only an administrator account (canEditRouting: the owner, or an admin with
+// the platform function) sets it: the company's default, one per department (it goes down the tree) and the exceptions. A
+// leader sees the spend of their people and may ask for more for the whole department; an account sees a kind notice at 80%,
+// cannot START new work at 100% (running work is never cut) and may ask for more. Every request lands in "Te necesitan" of
+// the administrators and only they answer it.
 //
-//	GET  /quota/me                       my month: limit, spend, state (none|ok|near|over) and my pending request
-//	POST /quota/me/requests              "Pedir más a mi responsable" (202 with the request; idempotent while one is pending)
-//	GET  /quota/people                   direction: everybody; leader: the people of their departments; with the config
-//	PUT  /quota/config                   direction: {default_usd, leader_max_usd}
-//	PUT  /quota/people/{id}              direction or the leader of that person: {monthly_usd: number|null}
-//	POST /quota/requests/{id}/approve    {extra_usd} adds it to the person's quota of that month
+//	GET  /quota/me                          my month: limit, spend, state (none|ok|near|over) and my pending request
+//	POST /quota/me/requests                 {note} "Pedir más" (202 with the request; idempotent while one is pending)
+//	GET  /quota/people                      direction: everybody; leader: the people of their departments; with the config
+//	PUT  /quota/config                      administrator: {default_usd, alert_pcts}
+//	PUT  /quota/people/{id}                 administrator: {monthly_usd: number|null}
+//	PUT  /quota/departments/{id}            administrator: {monthly_usd: number|null} per account of the department
+//	POST /quota/departments/{id}/requests   {note} the leader asks for more for the department (202)
+//	POST /quota/requests/{id}/approve       account: {extra_usd} for that month; department: {monthly_usd}, its new limit
 //	POST /quota/requests/{id}/deny
 
 func (s *server) mountPersonQuota(r chi.Router) {
@@ -42,18 +45,18 @@ func (s *server) mountPersonQuota(r chi.Router) {
 	r.With(read).Get("/quota/people", s.quotaPeople)
 	r.With(read).Put("/quota/config", s.quotaSetConfig)
 	r.With(read).Put("/quota/people/{id}", s.quotaSetPerson)
+	r.With(read).Put("/quota/departments/{id}", s.quotaSetDepartment)
+	r.With(read).Post("/quota/departments/{id}/requests", s.quotaAskDepartment)
 	r.With(read).Post("/quota/requests/{id}/approve", s.quotaDecide(true))
 	r.With(read).Post("/quota/requests/{id}/deny", s.quotaDecide(false))
 }
 
-const quotaReachedMsg = "Llegaste a tu cupo del mes. Lo que ya estaba en marcha sigue; para pedir algo nuevo, pide más a tu responsable."
+const quotaReachedMsg = "Llegaste a tu cupo del mes. Lo que ya estaba en marcha sigue; para pedir algo nuevo, pide más a quien administra la app."
 
 func (s *server) quotaFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, personquota.ErrInvalid):
 		codeErr(w, http.StatusBadRequest, "invalid", err.Error())
-	case errors.Is(err, personquota.ErrForbidden):
-		codeErr(w, http.StatusForbidden, "person_quota_ceiling", err.Error())
 	case errors.Is(err, personquota.ErrNotFound):
 		codeErr(w, http.StatusNotFound, "not_found", "not found")
 	default:
@@ -115,25 +118,6 @@ func (s *server) quotaOver(r *http.Request) bool {
 	return st.State == personquota.StateOver
 }
 
-// quotaOffice is the department that decides about a person's request: the first office (not General) they belong to,
-// when it has a responsible other than themselves; "" = the direction.
-func quotaOffice(m *offices.Model, person string) string {
-	if m == nil {
-		return ""
-	}
-	for _, id := range m.OfficesOf(person) {
-		o, ok := m.Office(id)
-		if !ok || o.General {
-			continue
-		}
-		if slices.ContainsFunc(o.Leads, func(l string) bool { return l != person }) {
-			return o.ID
-		}
-		return ""
-	}
-	return ""
-}
-
 func (s *server) quotaModel(r *http.Request) *offices.Model {
 	if s.Offices == nil {
 		return nil
@@ -166,7 +150,7 @@ func (s *server) quotaMe(w http.ResponseWriter, r *http.Request) {
 	out := quotaMine{Status: st}
 	if pend, err := s.PersonQuota.Store.ListRequests(r.Context(), org, personquota.Pending); err == nil {
 		for _, q := range pend {
-			if q.Person == person {
+			if q.Person == person && q.Scope != personquota.ScopeDepartment {
 				out.Asked, out.RequestID = true, q.ID
 			}
 		}
@@ -180,7 +164,11 @@ func (s *server) quotaAsk(w http.ResponseWriter, r *http.Request) {
 		codeErr(w, http.StatusForbidden, "forbidden", "only a person can ask for more")
 		return
 	}
-	req, created, err := s.PersonQuota.Ask(r.Context(), org, person, quotaOffice(s.quotaModel(r), person))
+	note, ok := s.quotaNote(w, r)
+	if !ok {
+		return
+	}
+	req, created, err := s.PersonQuota.Ask(r.Context(), org, person, firstOffice(s.quotaModel(r), person), note)
 	if err != nil {
 		s.quotaFail(w, err)
 		return
@@ -190,6 +178,114 @@ func (s *server) quotaAsk(w http.ResponseWriter, r *http.Request) {
 			Details: map[string]any{"request_id": req.ID, "office_id": req.OfficeID}})
 	}
 	writeJSON(w, http.StatusAccepted, req)
+}
+
+// quotaNote reads the reason of a request ({note}; an empty body is a request without a reason). ok=false: it answered.
+func (s *server) quotaNote(w http.ResponseWriter, r *http.Request) (string, bool) {
+	var body struct {
+		Note string `json:"note"`
+	}
+	if r.ContentLength == 0 {
+		return "", true
+	}
+	if err := s.decode(w, r, &body); err != nil {
+		s.fail(w, err)
+		return "", false
+	}
+	return body.Note, true
+}
+
+// quotaAskDepartment: the leader of a department asks for a higher limit for all its accounts.
+func (s *server) quotaAskDepartment(w http.ResponseWriter, r *http.Request) {
+	org, person, office := s.org(r), application.PersonFrom(r.Context()), chi.URLParam(r, "id")
+	m := s.quotaModel(r)
+	if person == "" || m == nil || office == offices.GeneralID || !m.IsLead(person, office) {
+		codeErr(w, http.StatusForbidden, "forbidden", "forbidden")
+		return
+	}
+	note, ok := s.quotaNote(w, r)
+	if !ok {
+		return
+	}
+	req, created, err := s.PersonQuota.AskDepartment(r.Context(), org, person, office, note)
+	if err != nil {
+		s.quotaFail(w, err)
+		return
+	}
+	if created {
+		s.quotaAudit(r, "quota.more_requested", "office", office, map[string]any{"request_id": req.ID, "scope": req.Scope})
+	}
+	writeJSON(w, http.StatusAccepted, req)
+}
+
+// quotaSetDepartment sets the monthly limit of each account of a department (General: the accounts without one).
+func (s *server) quotaSetDepartment(w http.ResponseWriter, r *http.Request) {
+	if !s.canEditRouting(r) {
+		codeErr(w, http.StatusForbidden, "forbidden", "forbidden")
+		return
+	}
+	office := chi.URLParam(r, "id")
+	var body struct {
+		MonthlyUSD *float64 `json:"monthly_usd"` // null = follow the department above or the company's
+	}
+	if err := s.decode(w, r, &body); err != nil {
+		s.fail(w, err)
+		return
+	}
+	m := s.quotaModel(r)
+	if m == nil {
+		codeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if _, ok := m.Office(office); !ok {
+		codeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	depts, err := s.PersonQuota.Store.DeptQuotas(r.Context(), s.org(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if err := s.PersonQuota.SetDepartment(r.Context(), s.org(r), office, body.MonthlyUSD, application.ActorFrom(r.Context(), "user")); err != nil {
+		s.quotaFail(w, err)
+		return
+	}
+	d := map[string]any{"before": nil, "after": nil}
+	if v, ok := depts[office]; ok {
+		d["before"] = v
+	}
+	if body.MonthlyUSD != nil {
+		d["after"] = *body.MonthlyUSD
+	}
+	s.quotaAudit(r, "settings.person_quota", "office", office, d)
+	sn, err := s.PersonQuota.Load(r.Context(), s.org(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, quotaDeptOf(sn, m, office))
+}
+
+// quotaDept is the monthly limit per account of a department.
+type quotaDept struct {
+	OfficeID     string   `json:"office_id"`
+	Name         string   `json:"name"`
+	OwnUSD       *float64 `json:"own_usd"` // null = none of its own
+	EffectiveUSD float64  `json:"effective_usd"`
+	From         string   `json:"from"`  // the department that sets it, or "company"
+	Asked        bool     `json:"asked"` // its leader asked for more and nobody answered yet
+}
+
+func quotaDeptOf(sn personquota.Snapshot, m *offices.Model, office string) quotaDept {
+	d := quotaDept{OfficeID: office}
+	if o, ok := m.Office(office); ok {
+		d.Name = o.Name
+	}
+	if v, ok := sn.Depts[office]; ok {
+		d.OwnUSD = &v
+	}
+	d.EffectiveUSD, d.From = personquota.BaseQuota(sn.Cfg, nil, sn.Depts, append([]string{office}, m.Ancestors(office)...))
+	return d
 }
 
 type quotaPerson struct {
@@ -202,11 +298,11 @@ type quotaPerson struct {
 	Editable bool `json:"editable"`
 }
 
-// quotaScope tells which people the caller manages: everybody for the direction, the members of the offices they lead
-// for a leader (never General). ok=false: they manage nobody.
-func (s *server) quotaScope(r *http.Request, m *offices.Model) (admin bool, led []string, ok bool) {
+// quotaScope tells which people the caller sees: everybody for the direction and the administrators, the members of the
+// offices they lead for a leader (never General). ok=false: they see nobody.
+func (s *server) quotaScope(r *http.Request, m *offices.Model) (all bool, led []string, ok bool) {
 	v := s.viewer(r)
-	if v.Admin {
+	if v.Admin || s.canEditRouting(r) {
 		return true, nil, true
 	}
 	if m == nil {
@@ -220,30 +316,11 @@ func (s *server) quotaScope(r *http.Request, m *offices.Model) (admin bool, led 
 	return false, led, len(led) > 0
 }
 
-// quotaManages reports whether the caller may set the quota of person.
-func (s *server) quotaManages(r *http.Request, m *offices.Model, person string) (allowed, byLeader bool) {
-	admin, led, ok := s.quotaScope(r, m)
-	if !ok {
-		return false, false
-	}
-	if admin {
-		return true, false
-	}
-	if person == s.viewer(r).UserID {
-		return false, true // nobody raises their own quota
-	}
-	for _, id := range led {
-		if m.IsMember(person, id) {
-			return true, true
-		}
-	}
-	return false, true
-}
-
 func (s *server) quotaPeople(w http.ResponseWriter, r *http.Request) {
 	org := s.org(r)
 	m := s.quotaModel(r)
-	admin, led, ok := s.quotaScope(r, m)
+	all, led, ok := s.quotaScope(r, m)
+	canEdit := s.canEditRouting(r)
 	if !ok {
 		codeErr(w, http.StatusForbidden, "forbidden", "forbidden")
 		return
@@ -278,7 +355,7 @@ func (s *server) quotaPeople(w http.ResponseWriter, r *http.Request) {
 				qp.OfficeID, qp.OfficeName = o.ID, o.Name
 			}
 		}
-		if !admin {
+		if !all {
 			in := false
 			for _, lid := range led {
 				in = in || m.IsMember(id, lid)
@@ -287,13 +364,29 @@ func (s *server) quotaPeople(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 		}
-		qp.Editable, _ = s.quotaManages(r, m, id)
+		qp.Editable = canEdit
 		people = append(people, qp)
 	}
 	sort.SliceStable(people, func(i, j int) bool { return people[i].SpentUSD > people[j].SpentUSD })
+	asked := map[string]bool{}
+	if pend, err := s.PersonQuota.Store.ListRequests(r.Context(), org, personquota.Pending); err == nil {
+		for _, q := range pend {
+			asked[q.OfficeID] = asked[q.OfficeID] || q.Scope == personquota.ScopeDepartment
+		}
+	}
+	depts := []quotaDept{}
+	if m != nil {
+		for _, o := range m.Offices() {
+			if all || slices.Contains(led, o.ID) {
+				d := quotaDeptOf(sn, m, o.ID)
+				d.Asked = asked[o.ID]
+				depts = append(depts, d)
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"month_start": personquota.MonthStart(time.Now()), "config": sn.Cfg, "ceiling_usd": personquota.Ceiling(sn.Cfg),
-		"can_edit_config": admin, "people": people,
+		"month_start": personquota.MonthStart(time.Now()), "config": sn.Cfg,
+		"can_edit_config": canEdit, "people": people, "departments": depts,
 	})
 }
 
@@ -311,7 +404,7 @@ func firstOffice(m *offices.Model, person string) string {
 }
 
 func (s *server) quotaSetConfig(w http.ResponseWriter, r *http.Request) {
-	if !s.viewer(r).Admin {
+	if !s.canEditRouting(r) {
 		codeErr(w, http.StatusForbidden, "forbidden", "forbidden")
 		return
 	}
@@ -324,7 +417,7 @@ func (s *server) quotaSetConfig(w http.ResponseWriter, r *http.Request) {
 		s.quotaFail(w, err)
 		return
 	}
-	s.quotaAudit(r, "quota.config_set", "org", s.org(r), map[string]any{"default_usd": body.DefaultUSD, "leader_max_usd": body.LeaderMaxUSD})
+	s.quotaAudit(r, "settings.person_quota", "org", s.org(r), map[string]any{"default_usd": body.DefaultUSD, "alert_pcts": body.AlertPcts})
 	writeJSON(w, http.StatusOK, body)
 }
 
@@ -344,8 +437,7 @@ func (s *server) quotaSetPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := s.quotaModel(r)
-	allowed, byLeader := s.quotaManages(r, m, person)
-	if !allowed {
+	if !s.canEditRouting(r) {
 		codeErr(w, http.StatusForbidden, "forbidden", "forbidden")
 		return
 	}
@@ -355,7 +447,7 @@ func (s *server) quotaSetPerson(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.PersonQuota.SetPerson(r.Context(), s.org(r), person, body.MonthlyUSD, application.ActorFrom(r.Context(), "user"), byLeader); err != nil {
+	if err := s.PersonQuota.SetPerson(r.Context(), s.org(r), person, body.MonthlyUSD, application.ActorFrom(r.Context(), "user")); err != nil {
 		s.quotaFail(w, err)
 		return
 	}
@@ -363,7 +455,7 @@ func (s *server) quotaSetPerson(w http.ResponseWriter, r *http.Request) {
 	if body.MonthlyUSD != nil {
 		d["monthly_usd"] = *body.MonthlyUSD
 	}
-	s.quotaAudit(r, "quota.person_set", "person", person, d)
+	s.quotaAudit(r, "settings.person_quota", "person", person, d)
 	st, err := s.quotaStatusOf(r.Context(), s.org(r), person)
 	if err != nil {
 		s.fail(w, err)
@@ -372,23 +464,17 @@ func (s *server) quotaSetPerson(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-// quotaMayDecide: the direction decides every request; a leader the requests of the offices they lead; nobody their own.
-func (s *server) quotaMayDecide(r *http.Request, m *offices.Model, q personquota.Request) (allowed, byLeader bool) {
-	v := s.viewer(r)
-	if v.UserID != "" && v.UserID == q.Person {
-		return false, false
-	}
-	if v.Admin {
-		return true, false
-	}
-	return q.OfficeID != "" && m != nil && m.IsLead(v.UserID, q.OfficeID), true
+// quotaMayDecide: only an administrator account answers a request, and never the one it asked for itself.
+func (s *server) quotaMayDecide(r *http.Request, q personquota.Request) bool {
+	return s.canEditRouting(r) && (q.Scope == personquota.ScopeDepartment || q.Person != s.viewer(r).UserID)
 }
 
 func (s *server) quotaDecide(approve bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		org, id := s.org(r), chi.URLParam(r, "id")
 		var body struct {
-			ExtraUSD float64 `json:"extra_usd"`
+			ExtraUSD   float64 `json:"extra_usd"`   // a request of an account
+			MonthlyUSD float64 `json:"monthly_usd"` // a request of a department
 		}
 		if approve {
 			if err := s.decode(w, r, &body); err != nil {
@@ -401,23 +487,26 @@ func (s *server) quotaDecide(approve bool) http.HandlerFunc {
 			s.quotaFail(w, err)
 			return
 		}
-		allowed, byLeader := s.quotaMayDecide(r, s.quotaModel(r), q)
-		if !allowed {
+		if !s.quotaMayDecide(r, q) {
 			codeErr(w, http.StatusForbidden, "forbidden", "forbidden")
 			return
 		}
-		out, err := s.PersonQuota.Resolve(r.Context(), org, id, approve, body.ExtraUSD, application.ActorFrom(r.Context(), "user"), byLeader)
+		by, out := application.ActorFrom(r.Context(), "user"), personquota.Request{}
+		if q.Scope == personquota.ScopeDepartment {
+			out, err = s.PersonQuota.ResolveDepartment(r.Context(), org, id, approve, body.MonthlyUSD, by)
+		} else {
+			out, err = s.PersonQuota.Resolve(r.Context(), org, id, approve, body.ExtraUSD, by)
+		}
 		if err != nil {
 			s.quotaFail(w, err)
 			return
 		}
-		s.quotaAudit(r, "quota.request_"+out.Status, "person", out.Person, map[string]any{"request_id": out.ID, "extra_usd": out.ExtraUSD, "month": out.Month})
+		s.quotaAudit(r, "quota.request_"+out.Status, "person", out.Person, map[string]any{"request_id": out.ID, "scope": out.Scope, "office_id": out.OfficeID, "extra_usd": out.ExtraUSD, "monthly_usd": out.MonthlyUSD, "month": out.Month})
 		writeJSON(w, http.StatusOK, out)
 	}
 }
 
-// nyQuota: the pending requests for more quota that the person may decide (the direction: all; a leader: those of the
-// offices they lead; never their own). The list links to the screen of the spend where they are answered.
+// nyQuota: the pending requests for more, for the administrator accounts (never their own). The list links to the screen of the spend where they are answered.
 func (s *server) nyQuota(r *http.Request) needsyou.Source {
 	if s.PersonQuota == nil {
 		return needsyou.Source{}
@@ -430,10 +519,10 @@ func (s *server) nyQuota(r *http.Request) needsyou.Source {
 		m := s.quotaModel(r)
 		var out []needsyou.Item
 		for _, q := range pend {
-			if ok, _ := s.quotaMayDecide(r, m, q); !ok {
+			if !s.quotaMayDecide(r, q) {
 				continue
 			}
-			it := needsyou.Item{ID: q.ID, CreatedAt: q.CreatedAt, Target: "/quota?request=" + q.ID, Params: map[string]string{"month": q.Month}}
+			it := needsyou.Item{ID: q.ID, CreatedAt: q.CreatedAt, Target: "/quota?request=" + q.ID, Params: map[string]string{"month": q.Month, "scope": q.Scope, "office_id": q.OfficeID, "note": q.Note}}
 			if full {
 				name := q.Person
 				if m != nil {
@@ -443,7 +532,16 @@ func (s *server) nyQuota(r *http.Request) needsyou.Source {
 				}
 				it.Params["person"] = q.Person
 				it.Title = fmt.Sprintf("%s pide más cupo para este mes", name)
-				if st, err := s.quotaStatusOf(ctx, s.org(r), q.Person); err == nil {
+				if q.Scope == personquota.ScopeDepartment {
+					office := q.OfficeID
+					if m != nil {
+						if o, ok := m.Office(q.OfficeID); ok {
+							office = o.Name
+						}
+					}
+					it.Title, it.Detail = fmt.Sprintf("%s pide un límite mayor para las cuentas de %s", name, office), q.Note
+					it.Params["office"] = office
+				} else if st, err := s.quotaStatusOf(ctx, s.org(r), q.Person); err == nil {
 					it.Detail = fmt.Sprintf("Lleva $%.2f de $%.2f.", st.SpentUSD, st.LimitUSD)
 					it.Params["spent"], it.Params["limit"] = fmt.Sprintf("%.2f", st.SpentUSD), fmt.Sprintf("%.2f", st.LimitUSD)
 				}

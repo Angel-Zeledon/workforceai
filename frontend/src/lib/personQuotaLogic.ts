@@ -14,6 +14,8 @@ export interface QuotaStatus {
   state: QuotaState;
   /** The person has an exception (their quota is not the default one). */
   custom: boolean;
+  /** Where the limit comes from: "account" (its exception), the id of a department, or "company". */
+  from?: string;
 }
 
 export interface QuotaMine extends QuotaStatus {
@@ -29,14 +31,26 @@ export interface QuotaPerson extends QuotaStatus {
   editable: boolean;
 }
 
-export interface QuotaConfig { default_usd: number; leader_max_usd: number; /** Percentages of the quota at which the person is told; absent = 80 and 100. */ alert_pcts?: number[] }
+/** The monthly limit of each account of a department. */
+export interface QuotaDept {
+  office_id: string;
+  name: string;
+  /** null = none of its own: its accounts follow the department above, or the company. */
+  own_usd: number | null;
+  effective_usd: number;
+  from: string;
+  /** Its leader asked for more and nobody answered yet. */
+  asked: boolean;
+}
+
+export interface QuotaConfig { default_usd: number; /** Percentages of the quota at which the person is told; absent = 80 and 100. */ alert_pcts?: number[] }
 
 export interface QuotaPeople {
   month_start: string;
   config: QuotaConfig;
-  ceiling_usd: number;
   can_edit_config: boolean;
   people: QuotaPerson[];
+  departments: QuotaDept[];
 }
 
 /** What the person sees in their chat: nothing until the quota is close (80%) or used up. */
@@ -72,6 +86,16 @@ export function isDirty(p: Pick<QuotaPerson, "custom" | "base_usd">, raw: string
   const v = parseAmount(raw, true);
   if (!v.ok) return false;
   return p.custom ? v.value !== p.base_usd : v.value !== null;
+}
+
+/** A department's limit in the shape of fieldOf / isDirty. */
+export const deptField = (d: Pick<QuotaDept, "own_usd">): Pick<QuotaPerson, "custom" | "base_usd"> => ({ custom: d.own_usd !== null, base_usd: d.own_usd ?? 0 });
+
+/** Whose limit the accounts of a department follow ("" when that department is not one the viewer sees). */
+export function originOf(d: Pick<QuotaDept, "office_id" | "from">, all: readonly Pick<QuotaDept, "office_id" | "name">[]): { kind: "own" | "company" } | { kind: "above"; name: string } {
+  if (d.from === "company") return { kind: "company" };
+  if (d.from === d.office_id) return { kind: "own" };
+  return { kind: "above", name: all.find((x) => x.office_id === d.from)?.name ?? "" };
 }
 
 /** The money in plain text ("$8.40"). */

@@ -392,18 +392,7 @@ func run(log *slog.Logger) error {
 	absencesSvc := wireAbsences(pg) // substitute approver ("suplente"): installed on the approver policy by wireDepartments
 	officesSvc := wireDepartments(departmentWiring{AuthOn: cfg.AuthEnabled, MultiOffice: cfg.MultiOfficeAgents, PG: pg, Store: store, AuthStore: authStore, Chart: orgChartSvc,
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
-	var placements func(ctx context.Context, org string) (map[string]string, error)
-	if orgChartSvc != nil {
-		placements = func(ctx context.Context, org string) (map[string]string, error) {
-			ps, err := orgChartSvc.Store.ListPlacements(ctx, org)
-			out := make(map[string]string, len(ps))
-			for _, p := range ps {
-				out[p.UserID] = p.DepartmentID
-			}
-			return out, err
-		}
-	}
-	wireModelAccess(modelPolicy, officesSvc, placements) // which department's model rules each account follows
+	wireModelAccess(modelPolicy, officesSvc) // which department's model rules each account follows
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch)                                            // agents of other platforms, governed here
 	houseRulesSvc, piiModeSvc, docTemplatesSvc, glossarySvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID) // "Cómo trabajamos": before Recover, so resumed work already follows it

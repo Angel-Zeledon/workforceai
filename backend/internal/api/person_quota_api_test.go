@@ -23,8 +23,8 @@ func quotaItems(e *env, tok string) []map[string]any {
 }
 
 // The monthly quota per person: default and exceptions, the 80% notice, the 100% stop of NEW work (a request and a chat
-// message), the request for more that lands in "Te necesitan" of the leader (or the direction), approval within the
-// ceiling the direction allows, and who may see and set what.
+// message), the request for more that lands in "Te necesitan" of the admin account and of nobody else, and who may see and set
+// what: a leader sees the spend of their people and sets nothing.
 func TestPersonQuotaFlow(t *testing.T) {
 	p := newPrivateWork(t, func(o *opts) {
 		prev := o.deps
@@ -88,22 +88,22 @@ func TestPersonQuotaFlow(t *testing.T) {
 	}
 	e.json("GET", api1+"/requests", emp, nil, 200) // what already exists stays readable
 
-	// "Pedir más a mi responsable": one pending request (a second one returns the same), it reaches the leader of
-	// their department and the direction, never themselves or somebody from another department
-	first := e.json("POST", api1+"/quota/me/requests", emp, nil, 202)
+	// "Pedir más": one pending request (a second one returns the same), it reaches the admin account, never the leader,
+	// themselves or somebody from another department
+	first := e.json("POST", api1+"/quota/me/requests", emp, map[string]any{"note": "cierre de mes"}, 202)
 	again := e.json("POST", api1+"/quota/me/requests", emp, nil, 202)
-	if first["id"] == "" || first["id"] != again["id"] || first["office_id"] != p.dep {
+	if first["id"] == "" || first["id"] != again["id"] || first["office_id"] != p.dep || first["note"] != "cierre de mes" || first["scope"] != "account" {
 		t.Fatalf("request: %v %v", first, again)
 	}
 	reqID := first["id"].(string)
 	if got := e.json("GET", api1+"/quota/me", emp, nil, 200); got["asked"] != true || got["request_id"] != reqID {
 		t.Fatalf("pending request shown: %v", got)
 	}
-	if n := len(quotaItems(e, ana)); n != 1 {
-		t.Fatalf("the leader is asked: %d", n)
+	if n := len(quotaItems(e, ana)); n != 0 {
+		t.Fatalf("the leader is not asked: %d", n)
 	}
 	if n := len(quotaItems(e, owner)); n != 1 {
-		t.Fatalf("the direction sees it too: %d", n)
+		t.Fatalf("the admin decides: %d", n)
 	}
 	if n := len(quotaItems(e, emp)) + len(quotaItems(e, other)); n != 0 {
 		t.Fatalf("nobody else sees it: %d", n)
@@ -111,13 +111,12 @@ func TestPersonQuotaFlow(t *testing.T) {
 	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", emp, map[string]any{"extra_usd": 5}, 403)
 	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", other, map[string]any{"extra_usd": 5}, 403)
 
-	// the leader approves by raising this month's quota, never above what the direction allows (20)
-	if got := e.json("POST", api1+"/quota/requests/"+reqID+"/approve", ana, map[string]any{"extra_usd": 15}, 403); got["code"] != "person_quota_ceiling" {
-		t.Fatalf("above the ceiling: %v", got)
-	}
-	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", ana, map[string]any{"extra_usd": 0}, 400)
-	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", ana, map[string]any{"extra_usd": 8}, 200)
-	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", ana, map[string]any{"extra_usd": 8}, 400) // already answered
+	// only the admin approves, by raising this month's quota
+	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", ana, map[string]any{"extra_usd": 5}, 403)
+	e.json("POST", api1+"/quota/requests/"+reqID+"/deny", ana, nil, 403)
+	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", owner, map[string]any{"extra_usd": 0}, 400)
+	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", owner, map[string]any{"extra_usd": 8}, 200)
+	e.json("POST", api1+"/quota/requests/"+reqID+"/approve", owner, map[string]any{"extra_usd": 8}, 400) // already answered
 	if got := e.json("GET", api1+"/quota/me", emp, nil, 200); got["limit_usd"].(float64) != 18 || got["state"] != "ok" || got["asked"] != false {
 		t.Fatalf("raised for this month: %v", got)
 	}
@@ -136,16 +135,10 @@ func TestPersonQuotaFlow(t *testing.T) {
 	}
 	start(emp, 402)
 
-	// exceptions: the direction frees a person (0) or goes back to the default (null); a leader only inside the ceiling
-	// and only for their department
+	// exceptions: only the admin sets them: frees a person (0) or goes back to the default (null)
 	e.json("PUT", api1+"/quota/people/"+empID, owner, map[string]any{"monthly_usd": 0}, 200)
 	start(emp, 202)
-	e.json("PUT", api1+"/quota/people/"+empID, ana, map[string]any{"monthly_usd": 0}, 403) // a leader may not remove it
-	e.json("PUT", api1+"/quota/people/"+empID, ana, map[string]any{"monthly_usd": 21}, 403)
-	if got := e.json("PUT", api1+"/quota/people/"+empID, ana, map[string]any{"monthly_usd": 20}, 200); got["base_usd"].(float64) != 20 || got["custom"] != true {
-		t.Fatalf("leader inside the ceiling: %v", got)
-	}
-	e.json("PUT", api1+"/quota/people/"+e.userID(other), ana, map[string]any{"monthly_usd": 5}, 403) // not in their department
+	e.json("PUT", api1+"/quota/people/"+empID, ana, map[string]any{"monthly_usd": 5}, 403)
 	e.json("PUT", api1+"/quota/people/"+empID, emp, map[string]any{"monthly_usd": 500}, 403)
 	if got := e.json("PUT", api1+"/quota/people/"+empID, owner, map[string]any{"monthly_usd": nil}, 200); got["base_usd"].(float64) != 10 || got["custom"] != false {
 		t.Fatalf("back to the default: %v", got)
@@ -166,4 +159,53 @@ func TestPersonQuotaFlow(t *testing.T) {
 		t.Fatalf("leader sees their department only: %v", mine)
 	}
 	e.json("GET", api1+"/quota/people", emp, nil, 403)
+
+	// the monthly limit per account of a department: only the admin sets it and every account of the department has it
+	deptURL := api1 + "/quota/departments/" + p.dep
+	e.json("PUT", deptURL, ana, map[string]any{"monthly_usd": 40}, 403)
+	e.json("PUT", api1+"/quota/departments/nope", owner, map[string]any{"monthly_usd": 40}, 404)
+	e.json("PUT", deptURL, owner, map[string]any{"monthly_usd": -1}, 400)
+	e.json("PUT", deptURL, owner, map[string]any{"monthly_usd": 40}, 200)
+	limit := func(tok string) float64 { return e.json("GET", api1+"/quota/me", tok, nil, 200)["base_usd"].(float64) }
+	if limit(emp) != 40 || limit(ana) != 40 || limit(other) != 10 {
+		t.Fatalf("limits: %v %v %v", limit(emp), limit(ana), limit(other))
+	}
+	row := func(tok string) map[string]any {
+		for _, x := range e.json("GET", api1+"/quota/people", tok, nil, 200)["departments"].([]any) {
+			if d := x.(map[string]any); d["office_id"] == p.dep {
+				return d
+			}
+		}
+		return nil
+	}
+	if d := row(ana); d == nil || d["own_usd"].(float64) != 40 || d["effective_usd"].(float64) != 40 || d["from"] != p.dep {
+		t.Fatalf("the leader sees the limit of their department: %v", d)
+	}
+
+	// the leader asks for more for the whole department; the admin decides the new limit
+	e.json("POST", deptURL+"/requests", emp, map[string]any{"note": "x"}, 403)
+	e.json("POST", deptURL+"/requests", other, map[string]any{"note": "x"}, 403)
+	e.json("POST", api1+"/quota/departments/general/requests", ana, map[string]any{"note": "x"}, 403)
+	dq := e.json("POST", deptURL+"/requests", ana, map[string]any{"note": "Vienen tres auditorías"}, 202)
+	if again := e.json("POST", deptURL+"/requests", ana, map[string]any{"note": "otra vez"}, 202); again["id"] != dq["id"] || dq["scope"] != "department" {
+		t.Fatalf("department request: %v %v", dq, again)
+	}
+	if n := len(quotaItems(e, ana)); n != 0 {
+		t.Fatalf("the leader does not decide: %d", n)
+	}
+	its := quotaItems(e, owner)
+	if len(its) != 1 || its[0]["params"].(map[string]any)["scope"] != "department" || its[0]["params"].(map[string]any)["note"] != "Vienen tres auditorías" {
+		t.Fatalf("the admin decides: %v", its)
+	}
+	approve := api1 + "/quota/requests/" + dq["id"].(string) + "/approve"
+	e.json("POST", approve, ana, map[string]any{"monthly_usd": 90}, 403)
+	e.json("POST", approve, owner, map[string]any{"extra_usd": 5}, 400)
+	e.json("POST", approve, owner, map[string]any{"monthly_usd": 90}, 200)
+	if limit(emp) != 90 || limit(ana) != 90 {
+		t.Fatalf("new limit: %v %v", limit(emp), limit(ana))
+	}
+	e.json("PUT", deptURL, owner, map[string]any{"monthly_usd": nil}, 200)
+	if limit(emp) != 10 {
+		t.Fatalf("back to the company's: %v", limit(emp))
+	}
 }

@@ -105,7 +105,7 @@ export const FORMS: FormEntry[] = [
       { name: "lead", labelKey: "e1.invite.lead", type: "bool" }],
     actions: [{ id: "send", labelKey: "members.invite.send", risk: "write" }] },
   { id: "budget-limits", route: "company", labelKey: "ua.f.limits",
-    fields: [{ name: "default_usd", labelKey: "quota.default", type: "number" }, { name: "leader_max_usd", labelKey: "quota.leaderMax", type: "number" },
+    fields: [{ name: "default_usd", labelKey: "quota.default", type: "number" },
       { name: "alert_pcts", labelKey: "quota.alerts", type: "text" }],
     actions: [{ id: "save", labelKey: "adm.spend.save", risk: "write" }] },
   { id: "approval-decision", route: "approvals", labelKey: "ua.f.approval",

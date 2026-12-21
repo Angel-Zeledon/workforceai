@@ -146,7 +146,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
       {meta && <p className="mt-0.5 truncate text-[12px] text-mute">{meta}</p>}
       {it.self_only && <p data-testid={`needs-you-self-only-${it.id}`} className="mt-1.5 rounded-md bg-accent/5 px-2 py-1.5 text-[12px] leading-snug text-accent">{t("doa.selfOnly")}</p>}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        {it.kind === "quota" && <QuotaDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("quota", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
+        {it.kind === "quota" && <QuotaDecision id={it.id} scope={it.params?.scope === "department" ? "department" : "account"} onAnswered={() => { useNeedsYou.getState().drop("quota", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {it.kind === "overage" && <OverageDecision id={it.id} suggested={Number(it.params?.suggested) || 0} currency={it.params?.currency || undefined} onAnswered={() => { useNeedsYou.getState().drop("overage", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {it.kind === "exceptional" && (it.params?.state ?? "decide") === "decide" && <ExceptionalDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("exceptional", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {it.kind === "mcp_confirm" && <McpConfirmDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("mcp_confirm", it.id); void useNeedsYou.getState().load(); }} />}

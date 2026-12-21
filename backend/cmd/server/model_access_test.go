@@ -16,9 +16,13 @@ import (
 // its own under the one above, a member of an office who is not in the chart, and nobody readable = nothing answers.
 func TestDepartmentOfAnAccountForModels(t *testing.T) {
 	ctx := application.WithOrg(context.Background(), "org1")
+	var chartErr error
 	svc := offices.New(offices.Config{Store: offices.NewMemStore(),
 		Departments: func(context.Context, string) ([]offices.Dept, error) {
 			return []offices.Dept{{ID: "d-legal", Name: "Legal"}, {ID: "d-contratos", Name: "Contratos", ParentID: "d-legal"}, {ID: "d-ventas", Name: "Ventas"}}, nil
+		},
+		Placements: func(context.Context, string) (map[string]string, error) {
+			return map[string]string{"u-contratos": "d-contratos", "u-ventas": "d-ventas"}, chartErr
 		},
 		AgentDepts: func(context.Context, string) (map[string]string, error) {
 			return map[string]string{"a-legal": "d-legal"}, nil
@@ -43,11 +47,8 @@ func TestDepartmentOfAnAccountForModels(t *testing.T) {
 	if err := st.PutDeptModelAccess(ctx, "org1", "d-legal", application.ModelAccessRule{Mode: "local"}, "u-boss"); err != nil {
 		t.Fatal(err)
 	}
-	var chartErr error
 	mp := &application.ModelPolicyService{Store: st, Access: st, Cfg: application.Config{OrgID: domain.DemoOrgID}}
-	wireModelAccess(mp, svc, func(context.Context, string) (map[string]string, error) {
-		return map[string]string{"u-contratos": "d-contratos", "u-ventas": "d-ventas"}, chartErr
-	})
+	wireModelAccess(mp, svc)
 	local := []application.ModelAccessRule{{Mode: "local"}}
 	for user, want := range map[string][]application.ModelAccessRule{"u-contratos": local, "u-miembro": local, "u-ventas": nil, "u-suelto": nil} {
 		if got := mp.AccessFor(application.WithActor(ctx, user), "a-legal"); !reflect.DeepEqual(got, want) {

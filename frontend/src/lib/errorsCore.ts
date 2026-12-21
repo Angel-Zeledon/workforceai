@@ -56,7 +56,7 @@ export const CODE_PHRASE: Record<string, string> = {
   read_only_folder: "readonly_folder", read_only: "readonly_folder", shared_read_only: "readonly_folder", read_only_mode: "readonly_org",
   version_conflict: "version_conflict", folder_invalid: "folder_invalid", path_invalid: "path_invalid", path_traversal: "path_invalid", invalid_dir: "path_invalid",
   too_large: "too_large", file_too_large: "too_large", upload_too_large: "too_large", package_too_large: "too_large", code_too_large: "too_large", image_too_large: "too_large", max_upload_bytes: "too_large",
-  quota: "quota", quota_exceeded: "quota", plan_limit: "plan_limit", person_quota_reached: "person_quota", desk_rate_limited: "desk_rate", person_quota_ceiling: "person_quota_ceiling",
+  quota: "quota", quota_exceeded: "quota", plan_limit: "plan_limit", person_quota_reached: "person_quota", desk_rate_limited: "desk_rate",
   // requests between departments
   xreq_title: "xreq_form", xreq_field_required: "xreq_form", xreq_field_label: "xreq_form", xreq_field_kind: "xreq_form", xreq_field_dup: "xreq_form", xreq_too_many_fields: "xreq_form", xreq_too_many_types: "xreq_form", xreq_answer_long: "xreq_form", xreq_turnaround: "xreq_form",
   xreq_no_attachments: "xreq_attachment", xreq_too_many_attachments: "xreq_attachment", xreq_attachment_missing: "xreq_attachment", xreq_attachment_other_office: "xreq_attachment", xreq_attachment_unreadable: "xreq_attachment",
