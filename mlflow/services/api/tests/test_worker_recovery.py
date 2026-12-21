@@ -95,14 +95,15 @@ def test_work_that_reaches_other_systems_is_never_repeated(queued) -> None:
 @pytest.mark.parametrize(
     "values",
     [
-        {"heartbeat_at": _ago(5)},  # alive
+        {"heartbeat_at": 5},  # alive
         {"locked_by": "agent:1"},  # a compute agent has its own sweep
         {"locked_by": "inprocess"},
-        {"heartbeat_at": None, "locked_at": _ago(300)},  # a worker of the previous version
+        {"heartbeat_at": None, "locked_at": 300},  # a worker of the previous version
     ],
 )
 def test_live_jobs_are_left_alone(queued, values) -> None:
-    job_id = _lost(**values)
+    # Seconds become dates here: pytest builds the parameters long before a slow suite reaches this test.
+    job_id = _lost(**{k: _ago(v) if isinstance(v, int) else v for k, v in values.items()})
     worker.recover_lost_jobs(redis_url="redis://x")
     assert _read(job_id).status == "running"
     assert queued == []
