@@ -3,15 +3,16 @@
 Thin shim around ``redis-py``. The schema is:
 
 - One Redis LIST per queue name (``pycaret:queue:default``,
-  ``pycaret:queue:gpu``, etc.). LPUSH on enqueue, BLPOP on dequeue.
+  ``pycaret:queue:gpu``, etc.). LPUSH on enqueue, BRPOP on dequeue.
+  Short work of ``default`` has its own list, read before the trainings.
 - One Redis HASH per Job id (``pycaret:job:<id>``) — used only for the
   visibility timeout / heartbeat extension. The authoritative state
   lives in the Postgres ``jobs`` table.
 
 The worker entrypoint (``pycaret-worker serve``) BLPOPs from its queues
-and looks the Job up in the DB. If a worker dies mid-job, the next
-worker that polls finds the Job in ``running`` with a stale
-``locked_at`` and re-claims it.
+and looks the Job up in the DB. If a worker dies mid-job, any worker
+finds the Job in ``running`` with a stale ``heartbeat_at`` and queues a
+training again (``worker.recover_lost_jobs``).
 
 ``redis-py`` is an optional dependency — kept out of the main install
 so SQLite-only dev paths don't pull it in. ``pip install pycaret-server[redis]``
@@ -81,10 +82,28 @@ def _queue_key(queue: str) -> str:
     return f"pycaret:queue:{queue}"
 
 
-def enqueue_job(job_id: str, *, queue: str = "default", redis_url: str) -> None:
-    """LPUSH a job id onto its queue. Workers BLPOP from the right side."""
+def _keys_of(queue: str) -> list[str]:
+    """The lists behind ``queue``, in the order a worker reads them.
+
+    A training puts one job per model on ``default``, so a prediction or a
+    data refresh used to wait for all of them. Short work has its own list,
+    read first by every worker of ``default``.
+    """
+    if queue == "default":
+        return [_queue_key("default:short"), _queue_key("default")]
+    return [_queue_key(queue)]
+
+
+def enqueue_job(
+    job_id: str, *, queue: str = "default", redis_url: str, training: bool = False
+) -> None:
+    """LPUSH a job id onto its queue. Workers BRPOP from the right side.
+
+    ``training`` marks the long jobs of a training, which wait behind the rest.
+    """
     client = _client(redis_url)
-    client.lpush(_queue_key(queue), job_id)
+    keys = _keys_of(queue)
+    client.lpush(keys[-1] if training else keys[0], job_id)
 
 
 def dequeue_job(queues: list[str], *, redis_url: str, timeout: float = 5.0) -> str | None:
@@ -124,7 +143,7 @@ def dequeue_job(queues: list[str], *, redis_url: str, timeout: float = 5.0) -> s
     import redis  # type: ignore[import-not-found]
 
     client = _client(redis_url, socket_timeout=_socket_timeout_for(timeout))
-    keys = [_queue_key(q) for q in queues]
+    keys = [key for q in queues for key in _keys_of(q)]
     try:
         res = client.brpop(keys, timeout=timeout)  # type: ignore[arg-type]
     except redis.exceptions.TimeoutError:

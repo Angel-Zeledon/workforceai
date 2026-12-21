@@ -546,7 +546,7 @@ def create_ensemble_trial(
         try:
             from pycaret_server.runs.queue_redis import enqueue_job
 
-            enqueue_job(job.id, queue=job.queue, redis_url=settings.redis_url)
+            enqueue_job(job.id, queue=job.queue, redis_url=settings.redis_url, training=True)
             return trial
         except Exception:  # noqa: BLE001
             _log.warning("redis backend selected but enqueue failed; running in-process")

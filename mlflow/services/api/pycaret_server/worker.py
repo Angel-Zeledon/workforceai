@@ -24,9 +24,9 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Job, Run, get_session
@@ -644,6 +644,156 @@ def _handle_git_publish(job: Job, session) -> None:
 register_handler("git_publish", _handle_git_publish)
 
 
+# --------------------------------------------- live, cancelled and lost jobs
+
+#: Trainings: safe to run again from the start, and worth stopping on a cancel.
+TRAINING_KINDS = frozenset({"trial", "ensemble"})
+#: How often a running job shows it is alive and looks for a cancel.
+WATCH_SECONDS = 5.0
+#: What a cancelled training gets to stop by itself (one long native call may
+#: not notice) before this process is replaced.
+CANCEL_GRACE_SECONDS = 20.0
+#: A job silent for this long lost its worker.
+LOST_AFTER_SECONDS = 120.0
+#: The same for a job with no heartbeat at all, started by a worker of a
+#: version that did not send any: it may still be training.
+LOST_AFTER_SECONDS_NO_HEARTBEAT = 3600.0
+RECOVERY_INTERVAL_SECONDS = 30.0
+
+
+def _replace_process() -> None:  # pragma: no cover - replaced in tests
+    from pycaret_server.runs import time_limit
+
+    time_limit._hard_exit()
+
+
+class _Watch:
+    """While a job runs: write its heartbeat, and stop a cancelled training."""
+
+    def __init__(self, job_id: str, kind: str) -> None:
+        self._job_id = job_id
+        self._stoppable = kind in TRAINING_KINDS
+        self._thread_id = threading.get_ident()
+        self._done = threading.Event()
+        self._lock = threading.Lock()
+        self._raised = False
+        self._thread = threading.Thread(target=self._loop, name="job-watch", daemon=True)
+
+    @property
+    def stopped(self) -> bool:
+        return self._raised
+
+    def __enter__(self) -> _Watch:
+        self._thread.start()
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        from pycaret_server.runs.time_limit import _clear_pending, _Interrupted
+
+        with self._lock:
+            self._done.set()
+            if self._raised:
+                _clear_pending(self._thread_id)
+        return self._raised and exc_type is not None and issubclass(exc_type, _Interrupted)
+
+    def _beat(self) -> str | None:
+        with get_session() as s:
+            s.execute(
+                update(Job)
+                .where(Job.id == self._job_id, Job.status == "running")
+                .values(heartbeat_at=datetime.now(UTC))
+                .execution_options(synchronize_session=False)
+            )
+            s.commit()
+            return s.scalar(select(Job.status).where(Job.id == self._job_id))
+
+    def _loop(self) -> None:
+        from pycaret_server.runs.time_limit import _raise_in
+
+        while not self._done.wait(WATCH_SECONDS):
+            try:
+                status = self._beat()
+            except Exception:  # noqa: BLE001 - a busy database never stops a training
+                _log.warning("could not write the heartbeat of job %s", self._job_id, exc_info=True)
+                continue
+            if status != "cancelled" or not self._stoppable:
+                continue
+            with self._lock:
+                if self._done.is_set():
+                    return
+                self._raised = True
+                _raise_in(self._thread_id)
+            if not self._done.wait(CANCEL_GRACE_SECONDS):
+                _log.warning("cancelled job %s did not stop; replacing this worker", self._job_id)
+                _replace_process()
+            return
+
+
+def recover_lost_jobs(*, redis_url: str) -> int:
+    """Requeue the trainings whose worker died, and close any other lost job.
+
+    A restart in the middle of a job left it ``running`` for ever. Only
+    trainings run again: other kinds may already have reached another system.
+    Each job is taken with one conditional update, so two workers never both
+    recover it.
+    """
+    from pycaret_server.runs import queue_redis
+
+    now = datetime.now(UTC)
+    lost = and_(
+        Job.status == "running",
+        Job.agent_id.is_(None),
+        Job.locked_by.is_not(None),
+        Job.locked_by != "inprocess",
+        Job.locked_by.not_like("agent:%"),
+        or_(
+            Job.heartbeat_at < now - timedelta(seconds=LOST_AFTER_SECONDS),
+            and_(
+                Job.heartbeat_at.is_(None),
+                Job.locked_at < now - timedelta(seconds=LOST_AFTER_SECONDS_NO_HEARTBEAT),
+            ),
+        ),
+    )
+    recovered = 0
+    with get_session() as s:
+        for job in s.scalars(select(Job).where(lost)).all():
+            again = job.kind in TRAINING_KINDS and job.attempts < job.max_attempts
+            job_id, queue, kind = job.id, job.queue, job.kind
+            if again:
+                values = {"status": "queued", "locked_by": None, "locked_at": None,
+                          "started_at": None, "heartbeat_at": None}
+                done = s.execute(
+                    update(Job).where(Job.id == job_id, lost).values(**values)
+                    .execution_options(synchronize_session=False)
+                ).rowcount
+                s.commit()
+                if done:
+                    queue_redis.enqueue_job(job_id, queue=queue, redis_url=redis_url, training=True)
+            else:
+                done = _close_lost(s, job, lost)
+            if done:
+                recovered += 1
+                _log.warning("job %s (%s) lost its worker: %s", job_id, kind, "queued again" if again else "failed")
+    return recovered
+
+
+def _close_lost(session, job: Job, lost) -> int:  # noqa: ANN001
+    message = "worker lost: the process running this job stopped"
+    if job.kind in TRAINING_KINDS and (job.payload or {}).get("trial_id"):
+        from pycaret_server.agents.service import fail_job
+
+        fail_job(session, job, "worker_lost", message)  # the trial, its job and its run
+        return 1
+    done = session.execute(
+        update(Job)
+        .where(Job.id == job.id, lost)
+        .values(status="failed", error=message, finished_at=datetime.now(UTC), locked_by=None)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    session.commit()
+    return done
+
+
 # -------------------------------------------------------- main loop
 
 
@@ -694,8 +844,12 @@ def serve(
         _log.error("Redis at %s is not reachable — refusing to start", safe_url)
         return 2
 
+    next_recovery = 0.0
     while not stop_event.is_set():
         try:
+            if time.monotonic() >= next_recovery:
+                next_recovery = time.monotonic() + RECOVERY_INTERVAL_SECONDS
+                recover_lost_jobs(redis_url=redis_url)
             job_id = queue_redis.dequeue_job(queues, redis_url=redis_url, timeout=poll_interval)
             if job_id is None:
                 # Idle tick — surface a heartbeat in the DB so an admin
@@ -755,6 +909,7 @@ def _claim_and_run(job_id: str, *, worker_id: str, redis_url: str) -> None:
                 status="running",
                 locked_by=worker_id,
                 locked_at=now,
+                heartbeat_at=now,
                 started_at=now,
                 attempts=Job.attempts + 1,
             )
@@ -796,10 +951,16 @@ def _claim_and_run(job_id: str, *, worker_id: str, redis_url: str) -> None:
 
         try:
             _q.heartbeat(job.id, redis_url=redis_url)
-            handler(job, session)
+            with _Watch(job.id, job.kind) as watch:
+                handler(job, session)
+            if watch.stopped:
+                session.rollback()  # it may have been stopped inside a transaction
             _finish_job(session, job)
         except Exception as exc:  # noqa: BLE001
-            _fail_job(session, job, f"{type(exc).__name__}: {exc}")
+            if not session.is_active:
+                session.rollback()
+            if _fail_job(session, job, f"{type(exc).__name__}: {exc}"):
+                _q.enqueue_job(job.id, queue=job.queue, redis_url=redis_url, training=True)
     finally:
         session.close()
 
@@ -829,18 +990,25 @@ def _finish_job(session, job: Job) -> None:
     _settle_job(session, job, {"status": "succeeded", "finished_at": datetime.now(UTC)})
 
 
-def _fail_job(session, job: Job, error: str) -> None:
+def _fail_job(session, job: Job, error: str) -> bool:
+    """Store the failure; ``True`` when the job is to run again.
+
+    Only trainings are retried: other kinds may have reached another system.
+    """
     # Job errors are shown in the UI; a driver error can quote a URL with
     # its credentials (``user:pass@`` or ``?token=``).
     from pycaret_server.datasources.redaction import redact_urls_in_text
 
     error = redact_urls_in_text(error)
+    again = job.kind in TRAINING_KINDS and job.attempts < job.max_attempts
     _settle_job(
         session,
         job,
         {
-            "status": "failed" if job.attempts >= job.max_attempts else "queued",
+            "status": "queued" if again else "failed",
             "error": error,
-            "finished_at": datetime.now(UTC),
+            "finished_at": None if again else datetime.now(UTC),
         },
     )
+    session.refresh(job)
+    return job.status == "queued"

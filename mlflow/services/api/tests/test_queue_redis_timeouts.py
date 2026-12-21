@@ -145,7 +145,11 @@ def test_queue_priority_order_is_preserved(fake_client) -> None:
 
     queue_redis.dequeue_job(["gpu", "default"], redis_url="redis://x:6379/0")
 
-    assert client.brpop_calls[0]["keys"] == ["pycaret:queue:gpu", "pycaret:queue:default"]
+    assert client.brpop_calls[0]["keys"] == [
+        "pycaret:queue:gpu",
+        "pycaret:queue:default:short",
+        "pycaret:queue:default",
+    ]
 
 
 def test_other_helpers_keep_the_library_default_socket_timeout() -> None:

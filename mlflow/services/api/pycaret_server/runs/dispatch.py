@@ -951,7 +951,7 @@ def _enqueue_or_submit(jobs: list[Job], settings: Any) -> None:
             from pycaret_server.runs.queue_redis import enqueue_job
 
             while pending:
-                enqueue_job(pending[0].id, queue=pending[0].queue, redis_url=settings.redis_url)
+                enqueue_job(pending[0].id, queue=pending[0].queue, redis_url=settings.redis_url, training=True)
                 pending.pop(0)
             return
         except Exception:  # noqa: BLE001
