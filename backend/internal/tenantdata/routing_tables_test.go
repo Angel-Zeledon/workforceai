@@ -15,6 +15,7 @@ func TestRoutingAndPendingConfirmationTablesAreGuarded(t *testing.T) {
 	for file, table := range map[string]string{
 		"1660_dept_model_tier_caps.sql":      "dept_model_tier_caps",
 		"1661_mcp_pending_confirmations.sql": "mcp_pending_confirmations",
+		"1670_dept_model_access.sql":         "dept_model_access",
 	} {
 		b, err := os.ReadFile("../infrastructure/postgres/migrations/" + file)
 		if err != nil {
@@ -40,7 +41,9 @@ func TestRoutingAndPendingConfirmationTablesAreGuarded(t *testing.T) {
 	if _, ok := ExcludedFromExport["mcp_pending_confirmations"]; !ok {
 		t.Error("mcp_pending_confirmations (one-time code hashes and the arguments of a call that has not run) must be declared in ExcludedFromExport")
 	}
-	if _, ok := ExcludedFromExport["dept_model_tier_caps"]; ok {
-		t.Error("dept_model_tier_caps is configuration the organization owns: it must be exported")
+	for _, table := range []string{"dept_model_tier_caps", "dept_model_access"} {
+		if _, ok := ExcludedFromExport[table]; ok {
+			t.Errorf("%s is configuration the organization owns: it must be exported", table)
+		}
 	}
 }

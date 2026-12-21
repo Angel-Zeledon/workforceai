@@ -38,9 +38,10 @@ type Store struct {
 	budget        float64
 	orgSeeded     bool
 	failOnAddCost error
-	cfg           configState                        // organization settings and schedules (config.go)
-	modelPolicies map[string]application.ModelPolicy // org -> model policy (modelpolicy.go)
-	tierCaps      map[string]map[string]string       // org -> office -> tier ceiling (modelrouting.go)
+	cfg           configState                                       // organization settings and schedules (config.go)
+	modelPolicies map[string]application.ModelPolicy                // org -> model policy (modelpolicy.go)
+	tierCaps      map[string]map[string]string                      // org -> office -> tier ceiling (modelrouting.go)
+	modelAccess   map[string]map[string]application.ModelAccessRule // org -> office -> which models it may use (modelaccess.go)
 	usage         []domain.UsageEntry
 	convCtx       map[convCtxKey]application.ConvContext   // /clear and /compact (conv_context.go)
 	caps          map[string]domain.BudgetCap              // scope/id
