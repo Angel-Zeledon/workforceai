@@ -71,7 +71,8 @@ def policy_fingerprint(policy: Any) -> str:
     """What the data policy allows, so a looser call's answer is never served to a stricter one."""
     return _h(sorted(policy.allowed) if policy.allowed is not None else None, bool(policy.zero_retention_required),
               sorted(policy.zdr_attested), sorted(policy.data_regions), sorted(policy.provider_regions),
-              bool(policy.byo_only), sorted(c.id for c in policy.credentials))
+              bool(policy.byo_only), sorted(c.id for c in policy.credentials),
+              [(r.mode, sorted(r.models)) for r in policy.access])
 
 
 @dataclass

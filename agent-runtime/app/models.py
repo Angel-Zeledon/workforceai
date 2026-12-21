@@ -206,6 +206,8 @@ class Usage(_Base):
     tier: str | None = None
     cache_write_tokens: int | None = None
     semantic_cache: str | None = None
+    # Whether the model that answered runs inside the company's network (additive; None = unknown).
+    local: bool | None = None
     # Vision (additive): images sent with the call and their approximate tokens (included in input_tokens).
     image_count: int | None = None
     image_tokens: int | None = None
@@ -253,6 +255,9 @@ class _ProviderPolicyMixin(_Base):
     zdr_attested: list[str] | None = None
     data_regions: list[str] | None = None
     provider_regions: dict[str, str] | None = None
+    # Which models the department may use: [{"mode": "local"} | {"mode": "list", "models": ["openai/*"]}], all must hold
+    # (app/model_access.py). Untyped on purpose: a malformed value denies every model there, it is not a 422 here.
+    model_access: Any = None
     # Personal data (app/pii.py): mask | strict | allow, decided by the server for the request's department.
     # house_rules.pii_mode (the effective office of the agent) wins over it; "" = the default (mask).
     pii_mode: str = ""

@@ -40,6 +40,7 @@ from .usage_tokens import cache_write_from_raw_list, tokens_from_metrics, tokens
 from . import gateway as gw_mod
 from . import semantic_cache as sem
 from .fast_path import try_fast_plan
+from .model_access import permits
 from .hier_plan import normalize_phase_tasks, normalize_phases
 from .models import (
     OCRPage,
@@ -79,7 +80,9 @@ from .providers import (
     ERR_NO_ALLOWED_PROVIDER,
     ERR_NO_BALANCE,
     ERR_RATE_LIMITED,
+    ERR_DEPT_MODEL,
     ERR_TIMEOUT,
+    ERR_UNAVAILABLE,
     KEY_OWN,
     KEY_PLATFORM,
     ProviderConfig,
@@ -89,6 +92,7 @@ from .providers import (
     classify_error,
     failure_code,
     fixed_temperature_model,
+    is_local_endpoint,
     is_no_balance,
     is_overloaded,
     is_rate_limited,
@@ -661,14 +665,14 @@ class CrewAIEngine(AgentEngine):
                     sem.count("hit", kind)
                     parsed = schema.model_validate(hit["parsed"])
                     return parsed, Usage(model=hit["model"], provider=hit["provider"], input_tokens=0, output_tokens=0,
-                                         cost_usd=0.0, duration_ms=0, semantic_cache="hit")
+                                         cost_usd=0.0, duration_ms=0, semantic_cache="hit", local=hit.get("local"))
                 sem.count("miss", kind)
             parsed, usage = self._kickoff_core(policy=pol, order=order, once=once, **kw)
             if key is not None:
                 usage.semantic_cache = "miss"
                 try:
                     sem.CACHE.store(key[0], key[1], key[2], {"parsed": parsed.model_dump(mode="json"), "model": usage.model,
-                                                             "provider": usage.provider}, gw)
+                                                             "provider": usage.provider, "local": usage.local}, gw)
                     sem.count("store", kind)
                 except Exception:  # a cache problem never fails the call
                     log.warning("semantic cache: could not store", exc_info=True)
@@ -720,7 +724,7 @@ class CrewAIEngine(AgentEngine):
         plan_: list[tuple[ProviderConfig, str, bool]] = []  # (provider config, tier served, is the normal-model twin)
         for base in order:
             swapped = gw_mod.apply_tier(base, tier, gw, policy.role_model)
-            if swapped is not base:
+            if swapped is not base and permits(swapped, policy.access):  # a tier never leaves the department's list
                 plan_.append((swapped, tier, False))
                 plan_.append((base, "", True))
             else:
@@ -784,6 +788,8 @@ class CrewAIEngine(AgentEngine):
                         log.warning("provider failover: %s failed, answered by %s (%s)",
                                     ",".join(failed), cfg.id, cfg.model)
                         usage.failed_providers = list(failed)
+                    if isinstance(usage, Usage):
+                        usage.local = is_local_endpoint(cfg)
                     if served_tier:
                         usage.tier = served_tier
                         gw_mod.METRICS.inc(f"tier.{served_tier}.{kind}")
@@ -843,7 +849,9 @@ class CrewAIEngine(AgentEngine):
         # One code for the whole call: when providers failed for different reasons, the one that matters most to
         # the person (a dead key before a busy server). The raw text goes to the log only, under a short `ref`.
         code = worst_code(codes.values())
-        who = [c for c in order if codes.get(c.id) == code]
+        if policy.access and code in (ERR_UNAVAILABLE, ERR_TIMEOUT):
+            code = ERR_DEPT_MODEL  # the only model the department may use is down: said as such, never another model
+        who = [c for c in order if codes.get(c.id) == code] or [c for c in order if c.id in codes]
         sources = {KEY_OWN if c.byo else KEY_PLATFORM for c in who}
         err = ProviderError(code, tried=failed, allowed=[c.id for c in order],
                             configured=[c.id for c in self.providers],

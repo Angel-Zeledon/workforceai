@@ -24,6 +24,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from .model_access import AccessRule, fit, rules_from_request
+
 # Self-hosted model servers speaking the OpenAI protocol (the customer runs them: vLLM, Ollama, LM Studio, Hugging Face TGI)
 # and Azure OpenAI (a cloud endpoint, private when the customer reaches it over Private Link). They are first-class providers
 # next to the cloud ones; what they can promise about retention and residency is decided in is_local_endpoint() below.
@@ -79,6 +81,9 @@ ERR_ZERO_RETENTION = "zero_retention_unavailable"
 # The organization's data may only be processed in some regions and no allowed provider/endpoint is in one of them
 # (or its region is not declared). Nothing was sent.
 ERR_REGION_BLOCKED = "region_blocked"
+# The models this person's department may use are not available (none configured, or the one allowed is down). Never answered by
+# a model outside the department's rules.
+ERR_DEPT_MODEL = "department_model_unavailable"
 # Every provider that was tried has no money left (DeepSeek "Insufficient Balance", OpenAI
 # "insufficient_quota", Anthropic "credit balance is too low"): retrying cannot help, a person
 # must top up or switch models.
@@ -99,7 +104,7 @@ ERR_INTERNAL = "internal"  # anything not classified
 # token was refused" (its own session/auth failure), 403 likewise.
 STATUS_BY_CODE = {
     ERR_AUTH: 424, ERR_NO_BALANCE: 402, ERR_MODEL_MISSING: 422, ERR_NO_ALLOWED_PROVIDER: 422,
-    ERR_ZERO_RETENTION: 422, ERR_REGION_BLOCKED: 422,
+    ERR_ZERO_RETENTION: 422, ERR_REGION_BLOCKED: 422, ERR_DEPT_MODEL: 422,
     ERR_CONTENT_BLOCKED: 422, ERR_RATE_LIMITED: 429, ERR_UNAVAILABLE: 502, ERR_TIMEOUT: 504, ERR_BAD_OUTPUT: 502,
     ERR_INTERNAL: 500,
 }
@@ -111,6 +116,7 @@ MESSAGES = {
     ERR_NO_ALLOWED_PROVIDER: "No allowed model provider is configured for this request; nothing was sent.",
     ERR_ZERO_RETENTION: "Zero retention is required for this data and no allowed model provider guarantees it; nothing was sent.",
     ERR_REGION_BLOCKED: "No allowed model provider processes data in the regions this organization requires; nothing was sent.",
+    ERR_DEPT_MODEL: "No model this department may use is available right now; nothing was sent to any other.",
     ERR_CONTENT_BLOCKED: "The model provider refused to process this content.",
     ERR_RATE_LIMITED: "The model provider is rate limiting requests.",
     ERR_UNAVAILABLE: "The model provider is unavailable right now.",
@@ -192,6 +198,8 @@ class ProviderPolicy:
     # runs, as declared by the organization (provider_regions) or by the operator (PROVIDER_REGION_<ID>).
     data_regions: tuple[str, ...] = ()
     provider_regions: tuple[tuple[str, str], ...] = ()
+    # Which models the department of the person who asks may use (app/model_access.py): all must hold. () = no rule.
+    access: tuple[AccessRule, ...] = ()
     # AI gateway (app/gateway.py): the organization's model tiers, prompt cache and semantic cache switches, and the scope
     # string (organization + department + agent + permission scope) the semantic cache is keyed by. ``no_cache`` is set
     # when the request carries tainted/untrusted data: such a call is never cached.
@@ -245,6 +253,7 @@ def policy_from_request(req: object, role: str = "") -> ProviderPolicy:
     scope = str(getattr(req, "cache_scope", "") or "").strip()[:200]
     no_cache = bool(getattr(req, "tainted", False) or getattr(req, "untrusted", None) or getattr(req, "recalled", None))
     return ProviderPolicy(allowed=_norm_list(getattr(req, "allowed_providers", None)),
+                          access=rules_from_request(getattr(req, "model_access", None)),
                           gateway=gw, cache_scope=scope, no_cache=no_cache,
                           zero_retention_required=bool(getattr(req, "zero_retention_required", False)),
                           zdr_attested=tuple(_norm_list(getattr(req, "zdr_attested", None)) or ()),
@@ -484,6 +493,12 @@ def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[Pr
             key_source=KEY_OWN if policy.byo_only else "",
             allowed=list(allowed) if allowed is not None else None,
             configured=[c.id for c in configs])
+    if policy.access:  # the department's rules: a provider keeps its model, takes one of the listed ones, or drops out
+        by_id = {p: c for p in order if (c := fit(by_id[p], policy.access)) is not None}
+        order = [p for p in order if p in by_id]
+        if not order:
+            raise ProviderError(ERR_DEPT_MODEL, key_source=KEY_OWN if policy.byo_only else "",
+                                allowed=[], configured=[c.id for c in configs])
     # Residency and zero retention are part of the data policy: applied to EVERY candidate, so a fallback provider
     # can never be the way around them (the failover loop only walks this list).
     if policy.data_regions:
