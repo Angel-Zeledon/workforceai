@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Hourglass } from 'lucide-react';
 import { asyncPredictionsApi, deploymentsApi } from '@/api/endpoints';
+import { localizeCode } from '@/api/errors';
 import { CopyField } from '@/components/deploy/CopyField';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { Card } from '@/components/ui/Card';
@@ -27,6 +28,12 @@ export function AsyncCard({ deploymentId, slug }: { deploymentId: string; slug: 
   const example = endpoint.data?.example_request;
   const rows = example && 'rows' in example ? example.rows : [{}];
   const items = list.data?.items ?? [];
+  // The stored message is the exception text: explain by code.
+  const failure = (code: string | null) => {
+    if (code === 'deployment_not_serving') return t('serving.async.notServing');
+    const known = code === 'prediction_failed' ? null : localizeCode(code, null, null);
+    return known ?? t('serving.async.failed');
+  };
 
   return (
     <Card
@@ -64,7 +71,7 @@ export function AsyncCard({ deploymentId, slug }: { deploymentId: string; slug: 
                     <td className={`${TD} whitespace-nowrap`}>{formatDateTime(a.created_at)}</td>
                     <td className={TD}>
                       <StatusChip tone={asyncTone[a.status]}>{t(`serving.asyncStatus.${a.status}`)}</StatusChip>
-                      {a.error && <div className="mt-1 text-[11.5px] text-danger-700 dark:text-danger-500">{a.error.message}</div>}
+                      {a.error && <div className="mt-1 text-[11.5px] text-danger-700 dark:text-danger-500">{failure(a.error.code)}</div>}
                     </td>
                     <td className={`${TD} font-mono tabular-nums`}>{formatInteger(a.n_rows)}</td>
                     <td className={TD}>

@@ -2,7 +2,7 @@
 
 import type { TFunction } from 'i18next';
 import { errorMessage } from '@/api/client';
-import { localizeCode } from '@/api/errors';
+import { localizeCode, parseApiError } from '@/api/errors';
 import type { BatchJob, BatchJobStatus } from '@/api/types';
 
 /** Extensions the server accepts (see `FORMATS` in `batch_predictions.py`). */
@@ -81,7 +81,7 @@ export function uploadErrorMessage(t: TFunction<'deploy'>, err: unknown): string
     case 415:
       return t('batchPredict.uploadError.unsupported');
     case 400:
-      return /empty/i.test(detail)
+      return parseApiError(err).code === 'uploaded_file_is_empty' || /empty/i.test(detail)
         ? t('batchPredict.uploadError.empty')
         : t('batchPredict.uploadError.rejected', { detail });
     case 409:

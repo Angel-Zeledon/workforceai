@@ -24,6 +24,7 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDate } from '@/i18n/format';
 import { hardwareLine, type T } from '@/components/computeAgents.helpers';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { copyText } from '@/lib/copyText';
 
 /** Kinds of work an agent can advertise that this build has a label for. */
 const KNOWN_CAPABILITIES = ['trial', 'custom_train', 'pkg_serve', 'pkg_batch'] as const;
@@ -127,8 +128,7 @@ export function ComputeAgents() {
               type="button"
               className="btn-secondary"
               onClick={() => {
-                void navigator.clipboard?.writeText(os === 'windows' ? fresh.command_windows : fresh.command);
-                setCopied(true);
+                void copyText(os === 'windows' ? fresh.command_windows : fresh.command).then(setCopied);
                 window.setTimeout(() => setCopied(false), 2000);
               }}
             >

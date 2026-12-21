@@ -20,6 +20,7 @@ import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { formatDate } from '@/i18n/format';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { copyText } from '@/lib/copyText';
 
 const HOURS = [1, 8, 24, 168, 720];
 
@@ -86,7 +87,7 @@ export function EmbedTokensCard({ wsId }: { wsId: string }) {
           </div>
           <div className="flex items-center gap-2">
             <code className="min-w-0 flex-1 break-all rounded bg-white px-2 py-1 text-xs dark:bg-ink-900">{created.token}</code>
-            <Button icon={Copy} aria-label={t('security.embed.copy')} onClick={() => void navigator.clipboard?.writeText(created.token)} />
+            <Button icon={Copy} aria-label={t('security.embed.copy')} onClick={() => void copyText(created.token)} />
           </div>
           <p className="hint mt-2">{t('security.embed.tokenNote')}</p>
           <p className="hint mt-1">

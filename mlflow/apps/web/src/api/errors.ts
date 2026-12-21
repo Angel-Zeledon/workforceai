@@ -152,6 +152,16 @@ export function localizeError(err: unknown): LocalizedError {
     const text = typeof p.params.reason === 'string' ? refreshReasonText(p.params.reason) : null;
     if (text) return { message: text, known: true, code: p.code, status: p.status };
   }
+  if (p.code === 'demo_restricted') {
+    // One code for every limit of a demo account; which one travels as `reason`.
+    const key = `errors:demo.${String(p.params.reason)}`;
+    return {
+      message: i18n.t((i18n.exists(key) ? key : 'errors:demo.default') as 'errors:status.default', interpolable(p.params)),
+      known: true,
+      code: p.code,
+      status: p.status,
+    };
+  }
   if (p.code && GENERIC_CODES.has(p.code) && p.serverMessage) {
     // The code names no cause ("The request is not valid."): keep the server's reason.
     return {

@@ -399,6 +399,33 @@ def test_every_restricted_route_exists() -> None:
     assert missing == []
 
 
+def test_every_demo_limit_names_a_reason_the_web_app_explains() -> None:
+    """A demo limit read as "You do not have permission" plus an English sentence."""
+    import json
+    import re
+    from pathlib import Path
+
+    from pycaret_server import demo
+
+    root = Path(__file__).resolve().parents[1] / "pycaret_server"
+    locales = Path(__file__).resolve().parents[3] / "apps" / "web" / "src" / "i18n" / "locales"
+    known = {
+        lang: json.loads((locales / lang / "errors.json").read_text(encoding="utf8"))["demo"]
+        for lang in ("en", "es")
+    }
+    limits = [*demo.RESTRICTED_ROUTES.values(), *(why for _, _, why in demo.RESTRICTED_PREFIXES)]
+    used = {demo.restricted(limit).detail["reason"] for limit in limits}
+    for path in root.rglob("*.py"):
+        used |= set(re.findall(r'\b_?Limit\(\s*"([a-z_]+)"', path.read_text(encoding="utf8")))
+    assert len(used) > 35 and None not in used
+    for lang, texts in known.items():
+        assert not used - set(texts), f"{lang}: no text for {used - set(texts)}"
+    big = demo.restricted(demo.Limit("dataset_limit", "at most 5", limit=5))
+    assert big.detail == {
+        "code": "demo_restricted", "message": "at most 5", "reason": "dataset_limit", "limit": 5,
+    }
+
+
 def _restricted(r) -> None:
     assert r.status_code == 403, r.text
     assert r.json()["detail"]["code"] == "demo_restricted"

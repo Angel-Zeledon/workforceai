@@ -25,6 +25,7 @@ import { EmbedTokensCard } from '@/components/workspace/EmbedTokensCard';
 import { formatDate } from '@/i18n/format';
 import { parseDomains } from './workspaceSecurityDomains';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { copyText } from '@/lib/copyText';
 
 const ROLES: SsoRole[] = ['viewer', 'member', 'data_scientist', 'ml_engineer'];
 
@@ -115,7 +116,7 @@ function SsoCard({ wsId }: { wsId: string }) {
             <Button
               icon={Copy}
               aria-label={t('security.sso.copy')}
-              onClick={() => void navigator.clipboard?.writeText(c.redirect_uri ?? '')}
+              onClick={() => void copyText(c.redirect_uri ?? '')}
             />
           </div>
           <p className="hint mt-1">{t('security.sso.redirectHint')}</p>

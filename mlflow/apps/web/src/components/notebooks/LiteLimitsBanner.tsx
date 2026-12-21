@@ -10,6 +10,7 @@ import { errorMessage } from '@/api/client';
 import { notebookServersApi } from '@/api/notebookServers';
 import { Button } from '@/components/ui/Button';
 import { formatDateTime } from '@/i18n/format';
+import { copyText } from '@/lib/copyText';
 
 export function LiteLimitsBanner({ workspaceId, sampleMb }: { workspaceId: string; sampleMb: number }) {
   const { t } = useTranslation('nbservers');
@@ -50,8 +51,7 @@ export function LiteLimitsBanner({ workspaceId, sampleMb }: { workspaceId: strin
           </pre>
           <Button
             onClick={async () => {
-              await navigator.clipboard.writeText(snippet);
-              setCopied(true);
+              setCopied(await copyText(snippet));
             }}
           >
             {copied ? t('lite.copied') : t('lite.copy')}

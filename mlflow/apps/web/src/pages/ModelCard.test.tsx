@@ -79,7 +79,13 @@ describe('ModelCard promote', () => {
   beforeEach(() => {
     vi.mocked(plotsApi.registry).mockResolvedValue({ tasks: { classification: ['confusion_matrix'] } } as never);
     vi.mocked(runsApi.get).mockResolvedValue(unpromoted);
-    vi.mocked(plotsApi.forRun).mockRejectedValue(new Error('run is not yet promoted'));
+    // The API's real answer; the text shown is translated, so only the code identifies it.
+    vi.mocked(plotsApi.forRun).mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 404'), {
+        isAxiosError: true,
+        response: { status: 404, data: { detail: 'x', code: 'no_saved_pipeline_for_this_run_call', params: {} } },
+      }),
+    );
   });
 
   it('offers Promote to editors', async () => {

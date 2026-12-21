@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/errors';
 import type { ToolRisk } from '@/api/agentrt';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { RISK_PILL, STATUS_TONE, useShipT } from './shipHelpers';
+import { copyText } from '@/lib/copyText';
 
 /** A labelled control with its "?" next to the label (never inside the `<label>`). */
 export function Field({
@@ -89,7 +90,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       type="button"
       className="btn-secondary inline-flex items-center gap-1"
       onClick={() => {
-        void navigator.clipboard?.writeText(value).then(() => setCopied(true));
+        void copyText(value).then(setCopied);
       }}
     >
       {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}

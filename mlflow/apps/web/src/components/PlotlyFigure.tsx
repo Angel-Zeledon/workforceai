@@ -25,6 +25,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 
+import { errorMessage } from '@/api/errors';
 import type { PlotlyFigure as PlotlyFigureData } from '../api/types';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { ChartTextAlternative } from './ChartTextAlternative';
@@ -181,7 +182,7 @@ export function PlotlyFigure({
         >
           <div>
             <div style={{ fontWeight: 600 }}>{t('plot.renderError')}</div>
-            <div style={{ marginTop: 2 }}>{error.message ?? t('plot.unknownError')}</div>
+            <div style={{ marginTop: 2 }}>{errorMessage(error) || t('plot.unknownError')}</div>
           </div>
           {onRetry && (
             <button className="btn-secondary" onClick={onRetry}>

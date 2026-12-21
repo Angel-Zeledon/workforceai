@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { copyText } from '@/lib/copyText';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
@@ -9,9 +10,8 @@ const FIELD =
   'min-w-0 flex-1 rounded-lg border border-ink-200 bg-ink-50 px-2.5 py-1.5 font-mono text-[12px] text-ink-800 dark:border-ink-700 dark:bg-ink-950 dark:text-ink-100';
 
 /**
- * Read-only value with a copy button. Falls back to selecting the text and
- * `execCommand('copy')` when the async clipboard API is unavailable, and says
- * so if that fails too (the value may be shown only once).
+ * Read-only value with a copy button. Says so when the copy failed (the value
+ * may be shown only once).
  */
 export function CopyField({
   label,
@@ -42,24 +42,8 @@ export function CopyField({
   };
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      flash('copied');
-      return;
-    } catch {
-      // fall through to the selection fallback
-    }
-    const el = field.current;
-    let ok = false;
-    if (el) {
-      el.focus();
-      el.select();
-      try {
-        ok = document.execCommand('copy');
-      } catch {
-        ok = false;
-      }
-    }
+    const ok = await copyText(value);
+    if (!ok) field.current?.select(); // ready for a manual copy
     flash(ok ? 'copied' : 'failed');
   };
 

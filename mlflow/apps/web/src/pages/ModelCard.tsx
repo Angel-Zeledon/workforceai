@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { useRunLinks } from '@/nav/runLinks';
 
 import { plotsApi, registryApi, runsApi } from '../api/endpoints';
-import { errorMessage } from '../api/client';
+import { parseApiError } from '../api/errors';
 import { PlotlyFigure } from '../components/PlotlyFigure';
 import { Dialog } from '../components/Dialog';
 import type { PlotEnvelope, PlotRegistry } from '../api/types';
@@ -70,12 +70,8 @@ const TAB_DISPATCH: Record<string, Record<Tab, string[]>> = {
 };
 
 function isNoPipelineError(err: unknown): boolean {
-  const msg = errorMessage(err).toLowerCase();
-  return (
-    msg.includes('no saved pipeline') ||
-    msg.includes('promote') ||
-    msg.includes('not yet promoted')
-  );
+  // By code: the message is translated.
+  return parseApiError(err).code === 'no_saved_pipeline_for_this_run_call';
 }
 
 // ─── Plot card ────────────────────────────────────────────────────

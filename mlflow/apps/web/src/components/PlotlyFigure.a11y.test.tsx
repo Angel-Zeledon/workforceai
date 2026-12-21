@@ -52,6 +52,15 @@ describe('PlotlyFigure accessibility', () => {
     expect(screen.getByRole('figure', { name: 'Fallback' })).toBeInTheDocument();
   });
 
+  it('explains a failed chart in plain words, never the raw HTTP text', () => {
+    const err = Object.assign(new Error('Request failed with status code 500'), {
+      isAxiosError: true,
+      response: { status: 500, data: { detail: 'boom' } },
+    });
+    render(<PlotlyFigure error={err} title="T" />);
+    expect(screen.getByRole('alert')).not.toHaveTextContent('status code');
+  });
+
   it('prefers a caller summary over the computed one', () => {
     render(<PlotlyFigure figure={FIGURE} title="T" summary="Two models; rf wins." />);
     expect(screen.getByRole('figure', { name: 'T' })).toHaveAccessibleDescription(

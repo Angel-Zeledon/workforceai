@@ -8,6 +8,7 @@ import { errorMessage } from '@/api/client';
 import { llmApi } from '@/api/llmEndpoints';
 import type { LlmConfig, LlmPreset, LlmProvider, LlmProviderTestResult } from '@/api/llmEndpoints';
 import { formatInteger } from '@/i18n/format';
+import { copyText } from '@/lib/copyText';
 
 const FIX_REASONS = [
   'unreachable',
@@ -94,7 +95,7 @@ function CopyBlock({ text }: { text: string }) {
         type="button"
         className="btn-secondary absolute right-2 top-2 text-xs"
         onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+          void copyText(text).then(setCopied);
         }}
       >
         <Copy className="mr-1 inline h-3 w-3" aria-hidden />

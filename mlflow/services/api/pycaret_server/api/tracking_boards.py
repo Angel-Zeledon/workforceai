@@ -48,7 +48,7 @@ from pycaret_server.tracking import service as svc
 
 router = APIRouter(tags=["tracking-boards"])
 Db = Annotated[Session, Depends(get_db)]
-_DEMO = "Dashboards and alerts are not available in the demo."
+_DEMO = demo.Limit("run_boards", "Dashboards and alerts are not available in the demo.")
 
 
 def _iso(dt: Any) -> str | None:

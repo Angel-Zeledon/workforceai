@@ -12,6 +12,7 @@ import { notebookMgmtApi } from '@/api/notebookServers';
 import { Button } from '@/components/ui/Button';
 import { RunJobDialog } from '@/components/notebooks/RunJobDialog';
 import { VersionsDrawer } from '@/components/notebooks/VersionsDrawer';
+import { copyText } from '@/lib/copyText';
 
 export function NotebookActions({
   notebookId,
@@ -43,8 +44,7 @@ export function NotebookActions({
   const step = useMutation({
     mutationFn: () => notebookMgmtApi.pipelineStep(notebookId),
     onSuccess: async (s) => {
-      await navigator.clipboard.writeText(JSON.stringify(s, null, 2));
-      setNote(t('step.copied'));
+      if (await copyText(JSON.stringify(s, null, 2))) setNote(t('step.copied'));
     },
   });
   const err = push.error ?? pull.error ?? step.error;

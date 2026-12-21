@@ -149,7 +149,9 @@ def create_pack(
     """
     d = _deployment(db, deployment_id)
     if demo.is_demo(user):
-        raise demo.restricted("Evidence packs are not available in the demo.")
+        raise demo.restricted(
+            demo.Limit("evidence", "Evidence packs are not available in the demo.")
+        )
     _require_role(user, db, d.workspace_id)
     s = get_settings()
     enforce_limit(request, "evidence_generate", user.id, s.rate_limit_evidence_generate,

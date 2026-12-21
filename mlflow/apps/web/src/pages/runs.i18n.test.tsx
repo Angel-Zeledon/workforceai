@@ -248,7 +248,9 @@ describe('no raw literals: run pages', () => {
     await screen.findByText(pseudo('Predicted vs. actual'));
     expectNoRawLiterals(document.body, { allow: ['RMSE', 'R2', 'Studio demo', 'Juice demo', /[\d.,]+/] });
     unmount();
-    api.plotForRun.mockRejectedValue(new Error('No saved pipeline for this run'));
+    api.plotForRun.mockRejectedValue({
+      response: { status: 404, data: { detail: 'x', code: 'no_saved_pipeline_for_this_run_call', params: {} } },
+    });
     at('/runs/r1/model-card', '/runs/:runId/model-card', <ModelCard />);
     await userEvent.click(await screen.findByRole('button', { name: pseudo('Promote this run') }));
     await screen.findByText(pseudo('Promote run'));

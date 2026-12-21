@@ -56,6 +56,7 @@ describe('Knowledge settings', () => {
     setup();
     expect(await screen.findByText('handbook.pdf')).toBeInTheDocument();
     expect(screen.getByLabelText('Choose a file')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Open RAG pipelines' })).toHaveLength(1);
   });
 
   it('hides upload and delete from viewers', async () => {

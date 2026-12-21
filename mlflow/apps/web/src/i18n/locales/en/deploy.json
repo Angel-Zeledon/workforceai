@@ -2005,7 +2005,9 @@
         "pending": "Pending",
         "delivered": "Delivered",
         "failed": "Failed"
-      }
+      },
+      "notServing": "The endpoint was stopped before this request ran.",
+      "failed": "The prediction could not be made. Check that the rows have every column the model needs."
     },
     "asyncStatus": {
       "queued": "Queued",

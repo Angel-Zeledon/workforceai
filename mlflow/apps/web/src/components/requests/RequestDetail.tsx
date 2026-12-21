@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
+import { localizeCode } from '@/api/errors';
 import { requestsApi, type AcceptResult, type DataRequest } from '@/api/requests';
 import { AcceptDialog, DeclineDialog, DeliverDialog, LinkPicker } from '@/components/requests/RequestDialogs';
 import { contextPath, deliverablePath } from '@/components/requests/requestPaths';
@@ -97,7 +98,7 @@ export function RequestDetail({ wsId, requestId, onClose }: { wsId: string; requ
     if (res.setup.materialization) {
       parts.push(t('accept.resultDataset', { v: res.setup.materialization.version ?? '', rows: res.setup.materialization.rows }));
     }
-    if (res.setup.materialize_error) parts.push(t('accept.resultDatasetError', { message: res.setup.materialize_error.message }));
+    if (res.setup.materialize_error) parts.push(t('accept.resultDatasetError', { message: localizeCode(res.setup.materialize_error.code, null, null) ?? res.setup.materialize_error.message }));
     setNotice(t('accept.result', { what: parts.join(' ') }).trim());
     refresh(res.request);
   };

@@ -47,7 +47,7 @@ from pycaret_server.tracking import service as svc
 router = APIRouter(tags=["tracking-reports"])
 Db = Annotated[Session, Depends(get_db)]
 
-_DEMO = "Reports are not available in the demo."
+_DEMO = demo.Limit("run_reports", "Reports are not available in the demo.")
 
 
 class ReportCreate(BaseModel):

@@ -22,6 +22,7 @@ import {
   type EditorClient,
 } from './connectEditor.helpers';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { copyText } from '@/lib/copyText';
 
 function CopyButton({ text }: { text: string }) {
   const { t } = useTranslation('common');
@@ -31,8 +32,7 @@ function CopyButton({ text }: { text: string }) {
       type="button"
       className="btn-secondary"
       onClick={() => {
-        void navigator.clipboard?.writeText(text);
-        setDone(true);
+        void copyText(text).then(setDone);
         window.setTimeout(() => setDone(false), 2000);
       }}
     >

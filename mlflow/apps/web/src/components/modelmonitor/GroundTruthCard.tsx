@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { formatDate, formatDateTime, formatNumber, formatPercent } from '@/i18n/format';
 import { groundTruthSnippet, groundTruthUrl } from './modelMonitor.helpers';
+import { copyText } from '@/lib/copyText';
 
 export function GroundTruthCard({ deploymentId, predictUrl, maxPerCall }: { deploymentId: string; predictUrl?: string; maxPerCall: number }) {
   const { t } = useTranslation('modelmonitor');
@@ -20,8 +21,8 @@ export function GroundTruthCard({ deploymentId, predictUrl, maxPerCall }: { depl
   });
   const snippet = groundTruthSnippet(groundTruthUrl(predictUrl, deploymentId));
   const copy = () => {
-    void navigator.clipboard?.writeText(snippet).then(() => {
-      setCopied(true);
+    void copyText(snippet).then((ok) => {
+      setCopied(ok);
       setTimeout(() => setCopied(false), 2000);
     });
   };

@@ -117,6 +117,26 @@ cd apps/web && npm run dev                                       # :3020
 
 ---
 
+## Rules learned from production bugs (2026-12-20)
+
+- **Errors are decided by `code`, never by words.** Messages are translated, so
+  matching English text breaks in Spanish. Web: `parseApiError(err).code`; show
+  `errorMessage(err)` / `ErrorBanner`, never `err.message`.
+- **Demo limits** are raised with `demo.restricted(demo.Limit("<reason>", "..."))`
+  and explained in `errors.json` under `demo.<reason>` (en and es).
+- **Copy buttons use `copyText()`** (`apps/web/src/lib/copyText.ts`). On-premise
+  installs over plain http have no `navigator.clipboard`; say "Copied" only when
+  it returns true.
+- **Nothing blocking on the event loop** (database, files, `sleep`) inside
+  `async def` or ASGI middleware: use `run_in_threadpool`. One request waiting
+  for a connection there stops every other one.
+- **A lost answer is normal** (reload, network cut): a one-time token that was
+  just exchanged must still work for a few seconds.
+- On a Mac, run the web type check and tests on a copy inside a Linux container:
+  the disk ignores case and confuses `PivotChart.tsx` with `pivotChart.ts`.
+
+---
+
 ## Things the agent IS allowed and encouraged to do
 
 - Read everything.

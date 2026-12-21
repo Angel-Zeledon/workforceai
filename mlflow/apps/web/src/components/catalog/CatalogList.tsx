@@ -124,7 +124,7 @@ export function CatalogList({ wsId, selected, onSelect }: { wsId: string; select
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-3">
         <FacetSelect
           label={c('filters.certification')}
           help="catalog.certification"

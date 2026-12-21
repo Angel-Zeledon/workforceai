@@ -5,6 +5,7 @@ import type { QueryResult } from '@/api/queryTypes';
 import { Button } from '@/components/ui/Button';
 import { formatInteger, formatNumber } from '@/i18n/format';
 import { cellText, isNumericType } from './queryUtils';
+import { copyText } from '@/lib/copyText';
 
 function csvCell(v: unknown): string {
   const s = cellText(v);
@@ -22,7 +23,7 @@ export function ResultsGrid({ result }: { result: QueryResult | null }) {
     return lines.join('\n');
   };
   const copy = () => {
-    void navigator.clipboard?.writeText(csv()).then(() => setCopied(true));
+    void copyText(csv()).then(setCopied);
   };
   const download = () => {
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv()], { type: 'text/csv;charset=utf-8' }));

@@ -169,8 +169,9 @@ export function parseTrainError(err: unknown): TrainError | null {
   const m = /model '([^']+)'(?: parameter '([^']+)')?/.exec(raw);
   const localized = localizeError(err);
   return {
-    // Known codes read in the interface language; anything else keeps the server text.
-    message: localized.known ? localized.message : raw,
+    // Known codes read in the interface language; a server sentence without a code is
+    // kept; a request that never got one says what happened, not "status code 502".
+    message: localized.known || typeof detail !== 'string' ? localized.message : raw,
     modelId: typeof pm === 'string' ? pm : (m?.[1] ?? null),
     param: typeof pp === 'string' ? pp : (m?.[2] ?? null),
   };

@@ -22,6 +22,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Switch } from '@/components/ui/Switch';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatBytes, formatDateTime, formatInteger, formatNumber, formatRelativeTime } from '@/i18n/format';
+import { copyText } from '@/lib/copyText';
 
 const MAX_LOGO_BYTES = 200 * 1024;
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -273,12 +274,7 @@ function LinksDialog({ wsId, client, onClose }: { wsId: string; client: AgencyCl
   });
   const copy = async () => {
     if (!fresh) return;
-    try {
-      await navigator.clipboard.writeText(fresh.url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied(await copyText(fresh.url));
   };
 
   return (

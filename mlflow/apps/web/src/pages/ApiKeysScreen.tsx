@@ -30,6 +30,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { copyText } from '@/lib/copyText';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -125,8 +126,7 @@ export function ApiKeysPanel() {
                 <button
                   className="btn-secondary"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(justCreated.token);
-                    setCopied(true);
+                    void copyText(justCreated.token).then(setCopied);
                     window.setTimeout(() => setCopied(false), 2000);
                   }}
                 >

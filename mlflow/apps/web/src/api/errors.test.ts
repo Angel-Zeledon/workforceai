@@ -30,6 +30,17 @@ describe('API error codes', () => {
     );
   });
 
+  it('explains a demo limit in the interface language, never as a missing permission', async () => {
+    const body = (reason?: string, extra = {}) =>
+      ax(403, { detail: { code: 'demo_restricted', message: 'Demo accounts cannot', reason, ...extra } });
+    await i18n.changeLanguage('es');
+    expect(errorMessage(body('keys'))).toBe(
+      'Las claves de API no están incluidas en la demo. Crea una cuenta para usar la API.',
+    );
+    expect(errorMessage(body('dataset_limit', { limit: 5 }))).toContain('como máximo 5 conjuntos');
+    expect(errorMessage(body())).toBe('Esto no está incluido en la demo.');
+  });
+
   it('renders the same code in Spanish', async () => {
     await i18n.changeLanguage('es');
     const msg = errorMessage(ax(422, grid));

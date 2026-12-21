@@ -122,50 +122,70 @@ def require_not_expired(user: Any) -> None:
         raise expired_error()
 
 
-def restricted(message: str) -> HTTPException:
+class Limit(str):
+    """A demo limit: its English sentence plus the ``reason`` the web app translates.
+
+    ``params`` are the values that sentence interpolates.
+    """
+
+    reason: str
+    params: dict[str, Any]
+
+    def __new__(cls, reason: str, message: str, **params: Any) -> Limit:
+        self = super().__new__(cls, message)
+        self.reason, self.params = reason, params
+        return self
+
+
+def restricted(limit: Limit) -> HTTPException:
     return HTTPException(
         status.HTTP_403_FORBIDDEN,
-        detail={"code": RESTRICTED_CODE, "message": message},
+        detail={
+            "code": RESTRICTED_CODE,
+            "message": str(limit),
+            "reason": limit.reason,
+            **limit.params,
+        },
     )
 
 
 # --------------------------------------------------------- route restrictions
 
-_KEYS = "Demo accounts cannot create API keys. Create an account to use the API."
-_CONNECT = "Demo accounts cannot connect to external databases, services or URLs."
-_LLM = "AI assistant features are not available in the demo."
-_NOTIFY = "Demo accounts cannot send webhooks, alerts or email notifications."
-_INVITE = "Demo accounts cannot invite people. Create an account to work with your team."
-_DEPLOY = "Demo accounts can deploy inside the app only, not to external targets."
-_SCHEDULE = "Scheduled and automatic jobs are not available in the demo."
-_ACCOUNT = "This account setting is not available in the demo."
-_COMPUTE = "Notebook sessions are not available in the demo."
-_SHARE = "Demo accounts cannot create public links."
-_AGENT = "Demo accounts cannot connect their own compute."
-_CHALLENGER = "Challenger models are not available in the demo."
-_SSO = "Single sign-on and audit exports are not available in the demo."
-_FORM = "Demo accounts cannot create public forms."
-_KNOWLEDGE = "Adding documents to the knowledge base is not available in the demo."
-_AGENCY = "Agency mode is not available in the demo."
-_AUTOFE = "Automatic feature search is not available in the demo."
-_RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
-_PIVOT = "Saving explorations is not available in the demo. You can still run them."
-_BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
-_BACKTEST = "Checking a model on new data is not available in the demo."
-_METRICS = "Demo accounts cannot define or approve metrics."
-_RLS = "Demo accounts cannot define row security or embed tokens."
-_DASH = "Demo accounts cannot save dashboards or share them."
-_QUERIES = "Demo accounts can run queries but not save them."
-_MATERIALIZE = "Demo accounts cannot keep query or pivot results as datasets."
-_PREDSINK = "Demo accounts cannot publish predictions or write them to a database."
-_PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
-_SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
-_HPO = "Optimization studies run many trainings and are not available in the demo."
-_FEATURES = "The feature store is read-only in the demo."
-_BYO = "Importing models trained elsewhere is not available in the demo."
+_KEYS = Limit("keys", "Demo accounts cannot create API keys. Create an account to use the API.")
+_CONNECT = Limit("connections", "Demo accounts cannot connect to external databases, services or URLs.")
+_LLM = Limit("assistant", "AI assistant features are not available in the demo.")
+_NOTIFY = Limit("notifications", "Demo accounts cannot send webhooks, alerts or email notifications.")
+_INVITE = Limit("invitations", "Demo accounts cannot invite people. Create an account to work with your team.")
+_DEPLOY = Limit("external_deploy", "Demo accounts can deploy inside the app only, not to external targets.")
+_SCHEDULE = Limit("schedules", "Scheduled and automatic jobs are not available in the demo.")
+_ACCOUNT = Limit("account", "This account setting is not available in the demo.")
+_COMPUTE = Limit("notebook_sessions", "Notebook sessions are not available in the demo.")
+_SHARE = Limit("public_links", "Demo accounts cannot create public links.")
+_AGENT = Limit("own_compute", "Demo accounts cannot connect their own compute.")
+_CHALLENGER = Limit("challengers", "Challenger models are not available in the demo.")
+_SSO = Limit("sso", "Single sign-on and audit exports are not available in the demo.")
+_FORM = Limit("public_forms", "Demo accounts cannot create public forms.")
+_KNOWLEDGE = Limit("knowledge", "Adding documents to the knowledge base is not available in the demo.")
+_AGENCY = Limit("agency", "Agency mode is not available in the demo.")
+_AUTOFE = Limit("feature_search", "Automatic feature search is not available in the demo.")
+_RECORDS = Limit("records", "Changing record keeping and exporting prediction records are not available in the demo.")
+_PIVOT = Limit("explorations", "Saving explorations is not available in the demo. You can still run them.")
+_BILLING = Limit("billing", "Demo workspaces have no billing. Create a free evaluation account to keep your work.")
+_BACKTEST = Limit("backtests", "Checking a model on new data is not available in the demo.")
+_METRICS = Limit("metrics", "Demo accounts cannot define or approve metrics.")
+_RLS = Limit("row_security", "Demo accounts cannot define row security or embed tokens.")
+_DASH = Limit("dashboards", "Demo accounts cannot save dashboards or share them.")
+_QUERIES = Limit("queries", "Demo accounts can run queries but not save them.")
+_MATERIALIZE = Limit("query_datasets", "Demo accounts cannot keep query or pivot results as datasets.")
+_PREDSINK = Limit("prediction_sinks", "Demo accounts cannot publish predictions or write them to a database.")
+_PREPARE = Limit("prepare", "Demo accounts can preview Prepare data but not build new datasets.")
+_SERVING = Limit("serving", "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo.")
+_HPO = Limit("optimization", "Optimization studies run many trainings and are not available in the demo.")
+_FEATURES = Limit("feature_store", "The feature store is read-only in the demo.")
+_BYO = Limit("model_import", "Importing models trained elsewhere is not available in the demo.")
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
-RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
+RESTRICTED_ROUTES: dict[tuple[str, str], Limit] = {
     ("POST", "/auth/api-keys"): _KEYS,
     # Feature store: every change (definitions, online store, training sets, lookups).
     ("POST", "/workspaces/{workspace_id}/model-uploads"): _BYO,
@@ -209,7 +229,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/workspaces/{workspace_id}/agency/logo"): _AGENCY,
     ("POST", "/auth/change-password"): _ACCOUNT,
     ("PUT", "/auth/me/notifications"): _NOTIFY,
-    ("POST", "/workspaces"): "Demo accounts have a single workspace.",
+    ("POST", "/workspaces"): Limit("one_workspace", "Demo accounts have a single workspace."),
     ("POST", "/workspaces/{workspace_id}/members"): _INVITE,
     ("POST", "/workspaces/{workspace_id}/ownership/transfers"): _INVITE,
     ("POST", "/workspace-transfers/{transfer_id}/accept"): _INVITE,
@@ -377,8 +397,11 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
 }
 
 #: ``(method, path prefix) -> reason`` for whole route families.
-_TRACKING = "Logging runs from your own code is not available in the demo."
-_DLTRAIN = "Training jobs and model packages run on your own compute and are not available in the demo."
+_TRACKING = Limit("tracking", "Logging runs from your own code is not available in the demo.")
+_DLTRAIN = Limit(
+    "training_jobs",
+    "Training jobs and model packages run on your own compute and are not available in the demo.",
+)
 RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/llm/", _LLM),
     *((m, p, _DLTRAIN) for m in ("POST", "PUT", "PATCH", "DELETE")
@@ -410,7 +433,7 @@ RESTRICTION_EXEMPT: frozenset[tuple[str, str]] = frozenset(
 )
 
 
-def route_restriction(method: str, path: str) -> str | None:
+def route_restriction(method: str, path: str) -> Limit | None:
     """Why a demo account may not call ``method path`` (route template), or None."""
     method = method.upper()
     rel = path[len(_API) :] if path.startswith(_API) else path
@@ -446,13 +469,15 @@ def enforce_request_policy(request: Request, user: Any) -> None:
     cap = get_settings().demo_max_upload_bytes
     length = request.headers.get("content-length")
     if length and length.isdigit() and int(length) > cap:
-        raise restricted(f"Demo uploads are limited to {_mb(cap)}.")
+        raise restricted(Limit("upload_size", f"Demo uploads are limited to {_mb(cap)}.", limit=_mb(cap)))
 
 
 def check_deployment_auth_mode(user: Any, auth_mode: str) -> None:
     """Demo deployments are callable only by signed-in workspace members."""
     if is_demo(user) and auth_mode != "workspace":
-        raise restricted(_DEPLOY + " Public and API-key endpoints are not available.")
+        raise restricted(
+            Limit("public_deploy", _DEPLOY + " Public and API-key endpoints are not available.")
+        )
 
 
 # ------------------------------------------------------------ workspace quotas
@@ -475,12 +500,16 @@ def check_dataset_quota(
         return
     settings = get_settings()
     if size_bytes is not None and size_bytes > settings.demo_max_upload_bytes:
-        raise restricted(f"Demo uploads are limited to {_mb(settings.demo_max_upload_bytes)}.")
+        cap = _mb(settings.demo_max_upload_bytes)
+        raise restricted(Limit("upload_size", f"Demo uploads are limited to {cap}.", limit=cap))
     count = db.scalar(
         select(func.count()).select_from(DataSource).where(DataSource.workspace_id == workspace_id)
     )
     if size_bytes is None and int(count or 0) + adding > settings.demo_max_datasets:
-        raise restricted(f"A demo workspace holds at most {settings.demo_max_datasets} datasets.")
+        most = settings.demo_max_datasets
+        raise restricted(
+            Limit("dataset_limit", f"A demo workspace holds at most {most} datasets.", limit=most)
+        )
 
 
 def _active_trainings(db: Session, workspace_id: str) -> int:
@@ -531,9 +560,14 @@ def claim_training(db: Session, workspace_id: str) -> bool:
         return False
     settings = get_settings()
     if is_expired(owner):
-        raise restricted(EXPIRED_MESSAGE)
+        raise restricted(Limit("ended", EXPIRED_MESSAGE))
     if _active_trainings(db, workspace_id) >= settings.demo_max_concurrent_runs:
-        raise restricted("A demo trains one model at a time. Wait for the current run to finish.")
+        raise restricted(
+            Limit(
+                "one_training",
+                "A demo trains one model at a time. Wait for the current run to finish.",
+            )
+        )
     claimed = db.execute(
         update(User)
         .where(User.id == owner.id, User.demo_runs_used < settings.demo_max_runs)
@@ -542,8 +576,12 @@ def claim_training(db: Session, workspace_id: str) -> bool:
     ).rowcount
     if claimed != 1:
         raise restricted(
-            f"This demo has used its {settings.demo_max_runs} training runs. "
-            "Create an account or contact sales to keep going."
+            Limit(
+                "run_limit",
+                f"This demo has used its {settings.demo_max_runs} training runs. "
+                "Create an account or contact sales to keep going.",
+                limit=settings.demo_max_runs,
+            )
         )
     return True
 

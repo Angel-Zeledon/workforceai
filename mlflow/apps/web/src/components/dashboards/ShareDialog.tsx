@@ -11,6 +11,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime } from '@/i18n/format';
+import { copyText } from '@/lib/copyText';
 
 const EXPIRIES = ['7', '30', '90', 'never'] as const;
 
@@ -54,12 +55,7 @@ export function ShareDialog({
   });
   const copy = async () => {
     if (!created) return;
-    try {
-      await navigator.clipboard.writeText(created.url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied(await copyText(created.url));
   };
   const disabled = list.data?.sharing_enabled === false;
 

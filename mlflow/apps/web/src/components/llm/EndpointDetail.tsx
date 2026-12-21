@@ -11,6 +11,7 @@ import { EndpointQuality } from '@/components/llmeval/EndpointQuality';
 import { OptimizerPanel } from './OptimizerPanel';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { snippets } from './snippets';
+import { copyText } from '@/lib/copyText';
 
 const usd = (v: number) => `$${v < 1 ? v.toFixed(4) : v.toFixed(2)}`;
 
@@ -25,7 +26,7 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
           type="button"
           className="btn-ghost text-xs"
           onClick={() => {
-            void navigator.clipboard?.writeText(code).then(() => setCopied(true));
+            void copyText(code).then(setCopied);
           }}
         >
           <Copy className="mr-1 inline h-3 w-3" aria-hidden />

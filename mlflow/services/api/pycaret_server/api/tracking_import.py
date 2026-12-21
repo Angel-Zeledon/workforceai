@@ -38,7 +38,7 @@ from pycaret_server.tracking import service as svc
 router = APIRouter(tags=["tracking-import"])
 Db = Annotated[Session, Depends(get_db)]
 
-_DEMO = "Importing runs is not available in the demo."
+_DEMO = demo.Limit("run_import", "Importing runs is not available in the demo.")
 _MAX_FILES = 200
 _MAX_CSV_ROWS = 50_000
 

@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { copyText } from '@/lib/copyText';
 
 /** A read-only value (URL, id, token) with a copy button. */
 export function CopyField({ label, value, help }: { label: string; value: string; help?: ReactNode }) {
@@ -29,8 +30,7 @@ export function CopyField({ label, value, help }: { label: string; value: string
           icon={copied ? Check : Copy}
           aria-label={t('identity.copy', { what: label })}
           onClick={() => {
-            void navigator.clipboard?.writeText(value);
-            setCopied(true);
+            void copyText(value).then(setCopied);
             window.setTimeout(() => setCopied(false), 1500);
           }}
         />

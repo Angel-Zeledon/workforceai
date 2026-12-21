@@ -4,6 +4,7 @@ import { orchestrationApi } from '@/api/endpoints';
 import { EXPORT_FORMATS, type ExportFormat } from '@/api/orchestrationTypes';
 import { usePt } from './usePt';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { copyText } from '@/lib/copyText';
 
 export function ExportPanel({ pipelineId, version }: { pipelineId: string; version?: number }) {
   const { t } = usePt();
@@ -44,7 +45,7 @@ export function ExportPanel({ pipelineId, version }: { pipelineId: string; versi
         <>
           <div className="flex items-center gap-2">
             <code className="small">{out.data.filename}</code>
-            <button type="button" className="btn-secondary" onClick={() => void navigator.clipboard?.writeText(out.data!.content)}>
+            <button type="button" className="btn-secondary" onClick={() => void copyText(out.data!.content)}>
               {t('pipelines.export.copy')}
             </button>
             <button type="button" className="btn-secondary" onClick={download}>

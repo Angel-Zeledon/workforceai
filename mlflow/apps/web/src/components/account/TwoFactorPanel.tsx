@@ -26,6 +26,7 @@ import { formatDate } from '@/i18n/format';
 import { APP_NAME } from '@/config';
 import { WebauthnCancelled, createCredential, webauthnSupported } from '@/lib/webauthn';
 import { groupSecret } from './twoFactor.helpers';
+import { copyText } from '@/lib/copyText';
 
 const STATUS_KEY = ['auth', 'mfa'] as const;
 
@@ -51,8 +52,7 @@ function RecoveryCodesDialog({ codes, onClose }: { codes: string[]; onClose: () 
           <Button
             icon={Copy}
             onClick={() => {
-              void navigator.clipboard?.writeText(text);
-              setCopied(true);
+              void copyText(text).then(setCopied);
             }}
           >
             {copied ? t('security.codes.copied') : t('security.codes.copy')}
@@ -175,7 +175,7 @@ function TotpSetupDialog({
                     <Button
                       icon={Copy}
                       aria-label={t('security.totp.copySecret')}
-                      onClick={() => void navigator.clipboard?.writeText(setup.secret)}
+                      onClick={() => void copyText(setup.secret)}
                     />
                   </div>
                 </div>

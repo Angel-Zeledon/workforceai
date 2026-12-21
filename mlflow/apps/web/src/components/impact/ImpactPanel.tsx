@@ -33,6 +33,7 @@ import {
   useImpactInputs,
   type ImpactSaved,
 } from './impactState';
+import { copyText } from '@/lib/copyText';
 
 const UNSUPPORTED = ['clustering', 'anomaly'];
 
@@ -323,13 +324,10 @@ function Actions({ text, csv }: { text: string; csv: string }) {
       <Button
         icon={copied ? Check : ClipboardCopy}
         onClick={() => {
-          void navigator.clipboard?.writeText(text).then(
-            () => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            },
-            () => undefined,
-          );
+          void copyText(text).then((ok) => {
+            setCopied(ok);
+            setTimeout(() => setCopied(false), 2000);
+          });
         }}
       >
         {copied ? t('impact.copied') : t('impact.copy')}

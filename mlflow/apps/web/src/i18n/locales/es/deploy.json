@@ -2005,7 +2005,9 @@
         "pending": "Pendiente",
         "delivered": "Entregado",
         "failed": "Fallido"
-      }
+      },
+      "notServing": "El endpoint se detuvo antes de responder a esta solicitud.",
+      "failed": "No se pudo hacer la predicción. Revisa que las filas tengan todas las columnas que necesita el modelo."
     },
     "asyncStatus": {
       "queued": "En cola",

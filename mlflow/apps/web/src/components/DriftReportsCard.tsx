@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { driftApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/errors';
 import type { DriftReportRead } from '@/api/types';
 import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
 import { ArrowRight, Sparkles } from 'lucide-react';
@@ -102,7 +103,7 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
       setFormOpen(false);
       qc.invalidateQueries({ queryKey: ['drift-reports', deploymentId] });
     },
-    onError: (err: Error) => setFormError(err.message),
+    onError: (err: Error) => setFormError(errorMessage(err)),
   });
 
   const [pageRaw, setPage] = useState(0);
