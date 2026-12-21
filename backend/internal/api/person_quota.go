@@ -51,7 +51,7 @@ func (s *server) mountPersonQuota(r chi.Router) {
 	r.With(read).Post("/quota/requests/{id}/deny", s.quotaDecide(false))
 }
 
-const quotaReachedMsg = "Llegaste a tu cupo del mes. Lo que ya estaba en marcha sigue; para pedir algo nuevo, pide más a quien administra la app."
+const quotaReachedMsg = "Llegaste a tu límite del mes. Lo que ya estaba en marcha sigue; para pedir algo nuevo, pide más a un administrador."
 
 func (s *server) quotaFail(w http.ResponseWriter, err error) {
 	switch {
@@ -531,7 +531,7 @@ func (s *server) nyQuota(r *http.Request) needsyou.Source {
 					}
 				}
 				it.Params["person"] = q.Person
-				it.Title = fmt.Sprintf("%s pide más cupo para este mes", name)
+				it.Title = fmt.Sprintf("%s pide un límite mayor para este mes", name)
 				if q.Scope == personquota.ScopeDepartment {
 					office := q.OfficeID
 					if m != nil {

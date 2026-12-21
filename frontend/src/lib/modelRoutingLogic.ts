@@ -23,6 +23,21 @@ export interface InstallValues {
   order: string[];
 }
 
+/** Which models the accounts of a department may use ("deny" = the server could not read the rules: none). */
+export type AccessMode = "all" | "local" | "list";
+export interface AccessRule { mode: AccessMode | "deny"; models?: string[] }
+
+export interface ModelChoice {
+  /** provider/model */
+  id: string;
+  label: string;
+  provider: string;
+  provider_label: string;
+  model: string;
+  /** it runs inside the company's network */
+  local: boolean;
+}
+
 export interface DeptCap {
   office_id: string;
   name: string;
@@ -32,6 +47,11 @@ export interface DeptCap {
   /** the strictest of the branch, and the department that sets it */
   effective: "" | Tier;
   from?: string;
+  access: AccessRule;
+  /** every rule of the branch: a model must satisfy all of them */
+  access_effective: AccessRule[];
+  access_from?: string;
+  available_models: string[];
 }
 
 export interface RoutingView {
@@ -39,6 +59,10 @@ export interface RoutingView {
   install: InstallValues;
   effective: RoutingValues;
   departments: DeptCap[];
+  /** the accounts without a department */
+  general?: DeptCap;
+  /** the models the company can choose from */
+  models: ModelChoice[];
   configured_providers: string[];
   default_provider: string;
   can_edit: boolean;
@@ -116,26 +140,6 @@ export function moveInOrder(order: string[], i: number, dir: -1 | 1): string[] {
   if (i < 0 || j < 0 || i >= order.length || j >= order.length) return order;
   const out = [...order];
   [out[i], out[j]] = [out[j], out[i]];
-  return out;
-}
-
-/** Departments in tree order (a department right under its parent) with their depth, for the indented list. */
-export function deptRows(depts: DeptCap[]): { d: DeptCap; depth: number }[] {
-  const byParent = new Map<string, DeptCap[]>();
-  const ids = new Set(depts.map((d) => d.office_id));
-  for (const d of depts) {
-    const p = ids.has(d.parent_id) ? d.parent_id : "";
-    byParent.set(p, [...(byParent.get(p) ?? []), d]);
-  }
-  const out: { d: DeptCap; depth: number }[] = [];
-  const walk = (parent: string, depth: number, seen: Set<string>) => {
-    for (const d of byParent.get(parent) ?? []) {
-      if (seen.has(d.office_id)) continue;
-      out.push({ d, depth });
-      walk(d.office_id, depth + 1, new Set([...seen, d.office_id]));
-    }
-  };
-  walk("", 0, new Set());
   return out;
 }
 

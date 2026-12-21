@@ -43,7 +43,6 @@ function ProviderCard({ p, active, encryption, onChange, onError }: {
     <div data-testid={`llm-card-${p.id}`} data-active={active} data-configured={p.configured}
       className={`rounded-xl border p-3 ${active ? "border-accent bg-accent/5" : "border-line bg-bg"}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-md bg-panel2 px-2 py-[2px] text-[11px] font-bold uppercase tracking-wide text-ink2">{p.id}</span>
         <span className="text-[14px] font-semibold">{p.label}</span>
         {active && <span data-testid={`llm-active-${p.id}`} className="rounded bg-accent px-1.5 py-[2px] text-[10px] font-semibold uppercase text-white">{t("llm.inUse")}</span>}
         {p.local && <span data-testid={`llm-local-${p.id}`} className="rounded bg-emerald-500/15 px-1.5 py-[2px] text-[10px] font-semibold uppercase text-emerald-800">{t("llm.localBadge")}</span>}
@@ -130,7 +129,8 @@ function ProviderCard({ p, active, encryption, onChange, onError }: {
   );
 }
 
-export function ModelProviderSettings() {
+/** `onChanged`: a provider was saved, removed or chosen (the models the company can pick from may be others now). */
+export function ModelProviderSettings({ onChanged }: { onChanged?: () => void } = {}) {
   const { t } = useT();
   const [view, setView] = useState<LLMView | null>(null);
   const [err, setErr] = useState("");
@@ -145,12 +145,18 @@ export function ModelProviderSettings() {
       </h3>
       <p className="mb-3 text-[12px] text-mute">{t("llm.intro", { name: platform?.label ?? "DeepSeek" })}</p>
       {err && <div role="alert" data-testid="llm-error" className="mb-2 text-[12px] font-semibold text-red-600">{err}</div>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {view.providers.map((p) => (
-          <ProviderCard key={`${p.id}:${p.updated_at ?? ""}`} p={p} active={view.active_provider === p.id} encryption={view.encryption_available}
-            onChange={setView} onError={setErr} />
-        ))}
-      </div>
+      {[false, true].map((local) => (
+        <div key={String(local)} data-testid={local ? "llm-group-local" : "llm-group-cloud"} className="mb-4 rounded-xl border border-line p-4">
+          <h4 className="text-[13.5px] font-semibold text-ink">{t(local ? "llm.group.local" : "llm.group.cloud")}</h4>
+          <p className="mb-3 mt-0.5 text-[12px] text-mute">{t(local ? "llm.group.localWhat" : "llm.group.cloudWhat")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {view.providers.filter((p) => !!p.local === local).map((p) => (
+              <ProviderCard key={`${p.id}:${p.updated_at ?? ""}`} p={p} active={view.active_provider === p.id} encryption={view.encryption_available}
+                onChange={(v) => { setView(v); onChanged?.(); }} onError={setErr} />
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

@@ -45,28 +45,48 @@ function PersonRow({ p, onDone, onError }: { p: QuotaPerson; onDone: () => void;
   );
 }
 
-/** The monthly limit of each account of one department: an administrator changes it, its leader may ask for more. */
-function DeptRow({ d, all, canEdit, onDone, onError }: { d: QuotaDept; all: QuotaDept[]; canEdit: boolean; onDone: () => void; onError: (e: unknown) => void }) {
+/** What each account of a department may spend per month today, and who set it. */
+export function DeptLimitNow({ d, all }: { d: QuotaDept; all: QuotaDept[] }) {
+  const { t } = useT();
+  const o = originOf(d, all);
+  return (
+    <>
+      {d.effective_usd > 0 ? money(d.effective_usd) : <span className="text-mute">{t("quota.none")}</span>}
+      <span className="block text-[11px] text-mute">{o.kind === "above" && !o.name ? t("quota.from.aboveUnnamed") : t(`quota.from.${o.kind}`, { name: o.kind === "above" ? o.name : "" })}</span>
+    </>
+  );
+}
+
+/** The department's own limit, for an administrator (empty = follow the one above or the company's). */
+export function DeptLimitInput({ d, onDone, onError }: { d: QuotaDept; onDone: () => void; onError: (e: unknown) => void }) {
   const { t } = useT();
   const own = deptField(d);
   const [v, setV] = useState(fieldOf(own));
-  const [note, setNote] = useState<string | null>(null);
   const parsed = parseAmount(v, true);
-  const o = originOf(d, all);
+  const save = async () => {
+    if (!parsed.ok) return;
+    try { await personQuotaApi.setDepartment(d.office_id, parsed.value); onDone(); } catch (e) { onError(e); }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input data-testid={`quota-dept-limit-${d.office_id}`} aria-label={t("quota.dept.fieldOf", { name: d.name })} className={`${inputCls} w-32`} type="number" min={0} step="1" placeholder={t("quota.dept.follow")} value={v} onChange={(e) => setV(e.target.value)} />
+      <Btn kind="primary" data-testid={`quota-dept-save-${d.office_id}`} disabled={!isDirty(own, v)} onClick={save}>{t("adm.spend.save")}</Btn>
+    </div>
+  );
+}
+
+/** The monthly limit of each account of one department: an administrator changes it, its leader may ask for more. */
+function DeptRow({ d, all, canEdit, onDone, onError }: { d: QuotaDept; all: QuotaDept[]; canEdit: boolean; onDone: () => void; onError: (e: unknown) => void }) {
+  const { t } = useT();
+  const [note, setNote] = useState<string | null>(null);
   const run = async (f: () => Promise<void>) => { try { await f(); onDone(); } catch (e) { onError(e); } };
   return (
     <tr data-testid={`quota-dept-${d.office_id}`} className="border-t border-line align-top">
       <td className={tdCls}><b>{d.name}</b></td>
-      <td className={tdCls}>
-        {d.effective_usd > 0 ? money(d.effective_usd) : <span className="text-mute">{t("quota.none")}</span>}
-        <span className="block text-[11px] text-mute">{o.kind === "above" && !o.name ? t("quota.from.aboveUnnamed") : t(`quota.from.${o.kind}`, { name: o.kind === "above" ? o.name : "" })}</span>
-      </td>
+      <td className={tdCls}><DeptLimitNow d={d} all={all} /></td>
       <td className={tdCls}>
         {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <input aria-label={t("quota.dept.fieldOf", { name: d.name })} className={`${inputCls} w-32`} type="number" min={0} step="1" placeholder={t("quota.dept.follow")} value={v} onChange={(e) => setV(e.target.value)} />
-            <Btn kind="primary" disabled={!isDirty(own, v)} onClick={() => run(() => personQuotaApi.setDepartment(d.office_id, parsed.ok ? parsed.value : null))}>{t("adm.spend.save")}</Btn>
-          </div>
+          <DeptLimitInput d={d} onDone={onDone} onError={onError} />
         ) : d.asked ? <span data-testid={`quota-dept-asked-${d.office_id}`} className="text-mute">{t("quota.dept.asked")}</span>
           : note === null ? <Btn data-testid={`quota-dept-ask-${d.office_id}`} onClick={() => setNote("")}>{t("quota.dept.ask")}</Btn> : (
             <div className="flex flex-wrap items-end gap-2">

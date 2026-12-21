@@ -161,3 +161,28 @@ func TestMigration580DownThenUpAgain(t *testing.T) {
 		}
 	}
 }
+
+// Every provider the settings page offers can be saved: the database accepts the whole catalog, the company's own servers
+// (Ollama, vLLM...) included, also when they need no key.
+func TestEveryCatalogProviderCanBeSaved(t *testing.T) {
+	env := testStore(t)
+	seedOrg(t, env.Store, "org-a")
+	kw, err := vault.NewEnvKeyWrapper(base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &application.LLMService{Store: env.Store, Sealer: vault.New(&VaultRepo{S: env.Store}, kw), Cfg: application.Config{OrgID: "org-a"}, TTL: time.Nanosecond}
+	ctx := application.WithOrg(context.Background(), "org-a")
+	for _, p := range application.LLMCatalog {
+		in := application.LLMInput{APIKey: pgTestKey, Model: "model-1"}
+		if p.KeyOptional {
+			in.APIKey = ""
+		}
+		if p.RequiresBaseURL {
+			in.BaseURL = "https://models.example.com/v1"
+		}
+		if _, err := svc.Set(ctx, p.ID, in); err != nil {
+			t.Errorf("%s cannot be saved: %v", p.ID, err)
+		}
+	}
+}

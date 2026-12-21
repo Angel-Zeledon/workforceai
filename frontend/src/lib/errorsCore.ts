@@ -5,7 +5,11 @@
  * a status line or the text of an exception: the person reads what is happening and what to do.
  */
 
-export interface ErrFacts { status: number; code: string; ref: string; network: boolean; timeout: boolean }
+export interface ErrFacts {
+  status: number; code: string; ref: string; network: boolean; timeout: boolean;
+  /** The names a coded refusal carries (which department, which file), for the {…} of its phrase. */
+  params?: Record<string, string>;
+}
 
 export interface ErrContext {
   /** Who can grant access ("tu administradora Ana"): completes a 403 with "Pídeselo a {who}". */
@@ -84,6 +88,7 @@ export const CODE_PHRASE: Record<string, string> = {
   budget_exceeded: "budget", call_budget_exceeded: "budget", budget_above_ceiling: "budget_ceiling", kill_switch_active: "kill_switch", agent_paused: "agent_paused", office_stopped: "office_stopped", args_schema_invalid: "args_schema", output_schema_invalid: "output_schema", mcp_tool_not_read: "mcp_tool_not_read",
   outside_operating_hours: "off_hours", controls_unavailable: "controls_unavailable", rehearsal_mode: "rehearsal", provider_no_balance: "no_balance",
   // the model call (contract of 2026-11-29)
+  department_model_unavailable: "department_model", department_without_model: "department_without_model",
   provider_auth: "provider_auth", provider_model_not_found: "provider_model_not_found", no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited",
   provider_unavailable: "provider_unavailable", all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout", model_bad_output: "model_bad_output",
  
@@ -161,6 +166,8 @@ export function errorFacts(err: unknown): ErrFacts {
     const name = typeof err.name === "string" ? err.name : "";
     if (name === "AbortError" || name === "TimeoutError") f.timeout = true;
     if (name === "TypeError" && NETWORK_RE.test(message)) f.network = true;
+    const params = isObj(err.body) && isObj(err.body.params) ? Object.entries(err.body.params).filter((e): e is [string, string] => typeof e[1] === "string") : [];
+    if (params.length) f.params = Object.fromEntries(params);
     // the body of a failed call, when a screen hands it over as is: {error, code, message, ref}
     if (isObj(err.error) && typeof err.error.code === "string" && !f.code) f.code = err.error.code;
   }
@@ -196,7 +203,7 @@ export function classifyError(err: unknown, ctx: ErrContext = {}): ErrParts {
     if (phrase === "plan_limit") return withRef(part("limit", "err.c.plan_limit", { actionKey: "err.c.plan_limit.action" }));
     if (phrase === "forbidden_admin") return withRef(part("forbidden", "err.forbidden.title", { actionKey: ctx.who ? "err.forbidden.ask" : "err.forbidden.action", vars: ctx.who ? { who: ctx.who } : {} }));
     const retry = status === 409 || status >= 500 || phrase === "pdf_busy" || phrase === "sql_timeout" || phrase === "drive_unavailable" || phrase === "provider_error" || phrase === "provider_rate_limited" || phrase === "provider_unavailable" || phrase === "model_timeout" || phrase === "model_bad_output";
-    return withRef(part("code", `err.c.${phrase}`, { retry }));
+    return withRef(part("code", `err.c.${phrase}`, { retry, ...(f.params ? { vars: f.params } : {}) }));
   }
   if (phrase === "bad_credentials") return withRef(part("code", "err.c.bad_credentials"));
 
@@ -250,7 +257,7 @@ const CONTRACT: Record<string, string> = {
   provider_auth: "provider_auth", provider_no_balance: "no_balance", provider_model_not_found: "provider_model_not_found",
   no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited", provider_unavailable: "provider_unavailable",
   all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout",
-  model_bad_output: "model_bad_output", internal: "internal",
+  model_bad_output: "model_bad_output", department_model_unavailable: "department_model", internal: "internal",
 };
 
 /** Text that is an exception, a status line, a service address or a payload: never for a person. */

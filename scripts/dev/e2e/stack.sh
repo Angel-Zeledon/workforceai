@@ -22,6 +22,7 @@ up() {
     -e AUTH_ENABLED=true -e JWT_SECRET=e2e-only-jwt-secret-0123456789abcdef0123456789 \
     -e TRIAL_ENABLED=true -e TRIAL_PER_IP_PER_DAY=1000 -e TRIAL_GLOBAL_PER_DAY=1000 \
     -e ALLOWED_ORIGINS=http://wfai-e2e-proxy,http://localhost:58080 -e UI_BASE_URL=http://localhost:58080 \
+    -e CONNECTIONS_KEK=ZTJlLW9ubHkta2V5LTAxMjM0NTY3ODlhYmNkZWYwMTI= \
     -e AUTH_COOKIE_SECURE=false -e PORT=8080 -e PLANS=off \
     $GO_IMG bash -c "go build -o /tmp/server ./cmd/server && exec /tmp/server" >/dev/null
   docker run -d --name wfai-e2e-fe --network $NET -v "$ROOT":/repo -w /repo/frontend -v wfai-nm-e2e:/repo/frontend/node_modules \

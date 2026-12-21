@@ -29,6 +29,7 @@ import { DirectionTree } from "../direction/DirectionTree";
 import { AdminAudit } from "../admin/AdminAudit";
 import { AdminFinControls } from "../admin/AdminFinControls";
 import { AuditorPackPanel, AuthorityPanel, ExpensesPanel, ThreeWayPanel } from "../finance/FinanceP2P";
+import { AiModelPage } from "../admin/AiModelPage";
 import { AdminMembers } from "../admin/AdminMembers";
 import { AdminNotifyQueue } from "../admin/AdminNotifyQueue";
 import { AdminPolicies } from "../admin/AdminPolicies";
@@ -120,6 +121,7 @@ function Platform({ section, toFirst }: { section: string; toFirst: () => void }
   const status = useSession((s) => s.status);
   const noSession = status === "disabled"; // the open demo has no accounts
   switch (section) {
+    case "model": return <Pad><AiModelPage /></Pad>;
     case "members": return <Pad>{noSession ? null : <AdminMembers />}</Pad>;
     case "connections": return loaded ? <div className="h-[75vh] min-h-[480px] overflow-hidden"><ConnectionsView /></div> : <PageSkeleton />;
     case "protection": return <Pad><DataProtectionSettings /></Pad>;

@@ -38,7 +38,7 @@ export const TAB_SECTIONS: Record<CompanyTab, readonly string[]> = {
   budget: ["annual", "chargeback", "sla", "spend", "contract", "controls", "capture", "authority", "p2p", "expenses", "pack"],
   traces: ["sessions", "audit", "retention"],
   reviews: ["access", "allowances", "redteam"],
-  platform: ["identity", "members", "connections", "protection", "slo", "kill", "channels", "api", "policies", "queue", "redteam"],
+  platform: ["identity", "model", "members", "connections", "protection", "slo", "kill", "channels", "api", "policies", "queue", "redteam"],
 };
 
 /** Tabs a person sees. `held` null (unknown, or the open demo): all of them, the server answers for what is theirs. */

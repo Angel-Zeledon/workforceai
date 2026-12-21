@@ -1,7 +1,7 @@
 // Unit tests of the model routing screen (run: npm run test:unit). Contract: backend/internal/application/modelrouting.go.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addToOrder, capState, deptRows, draftOf, isDirty, modelSource, moveInOrder, problems, providerName, removeFromOrder, toInput } from "./modelRoutingLogic.ts";
+import { addToOrder, capState, draftOf, isDirty, modelSource, moveInOrder, problems, providerName, removeFromOrder, toInput } from "./modelRoutingLogic.ts";
 
 const view = (over = {}) => ({
   org: { tiers: {}, adaptive: null, adaptive_small: 0, order: [] },
@@ -62,16 +62,11 @@ test("the fallback order: add once, move, remove", () => {
   assert.deepEqual(removeFromOrder(o, "openai"), ["ollama"]);
 });
 
-test("departments are listed as a tree and say where their ceiling comes from", () => {
-  const dept = (office_id, parent_id, own, effective, from) => ({ office_id, name: office_id, parent_id, own, effective, from });
-  const rows = deptRows([
-    dept("prov", "cxp", "large", "small", "cxp"), dept("ventas", "general", "", "", undefined),
-    dept("fin", "general", "", "small", "cxp"), dept("cxp", "fin", "small", "small", "cxp"),
-  ]);
-  assert.deepEqual(rows.map((r) => [r.d.office_id, r.depth]), [["ventas", 0], ["fin", 0], ["cxp", 1], ["prov", 2]]);
-  assert.equal(capState(dept("cxp", "fin", "small", "small", "cxp")), "own");
-  assert.equal(capState(dept("prov", "cxp", "large", "small", "cxp")), "inherited"); // looser below the strict one changes nothing
-  assert.equal(capState(dept("ventas", "general", "", "", undefined)), "none");
+test("a department's ceiling says whether it is its own or comes from above", () => {
+  const dept = (office_id, own, effective, from) => ({ office_id, name: office_id, parent_id: "", own, effective, from });
+  assert.equal(capState(dept("cxp", "small", "small", "cxp")), "own");
+  assert.equal(capState(dept("prov", "large", "small", "cxp")), "inherited"); // looser below the strict one changes nothing
+  assert.equal(capState(dept("ventas", "", "", undefined)), "none");
 });
 
 test("provider names: brands as people know them, 'custom' translated", () => {

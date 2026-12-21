@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { modelRoutingApi } from "@/lib/modelRoutingApi";
 import {
-  TIERS, addToOrder, capChoices, capState, deptRows, draftOf, isDirty, modelSource, moveInOrder, problems, providerName, removeFromOrder,
+  TIERS, addToOrder, draftOf, isDirty, modelSource, moveInOrder, problems, providerName, removeFromOrder,
   type RoutingDraft, type RoutingView, type Tier,
 } from "@/lib/modelRoutingLogic";
 import { Btn } from "../ui";
@@ -12,9 +12,8 @@ import { Field, inputCls, Notice, Panel, useErrText, useLoad } from "./AdminPart
 type Msg = { kind: "ok" | "err"; text: string } | null;
 
 /**
- * Model routing of the company (Administración › Políticas): which model answers each tier (small, standard, large), adaptive
- * routing, the order of the fallback providers and, optionally, a tier ceiling per department that goes down the tree (the
- * strictest wins). What the company sets here replaces what the installation sets; with nothing set the installation's
+ * «Modelo de IA» › Avanzado: which model answers each tier (small, standard, large), adaptive routing and the order of the
+ * fallback providers. What the company sets here replaces what the installation sets; with nothing set the installation's
  * applies. Only the platform administration (TI) writes: the server decides, everyone else reads.
  */
 export function AdminModelRouting() {
@@ -45,11 +44,6 @@ export function AdminModelRouting() {
       const v = await modelRoutingApi.save(draft);
       setView(v); setDraft(draftOf(v)); setMsg({ kind: "ok", text: t("mrt.saved") });
     } catch (e) { setMsg({ kind: "err", text: errText(e) }); reload(); } finally { setBusy(false); }
-  };
-  const setCap = async (office: string, tier: "" | Tier) => {
-    setBusy(true); setMsg(null);
-    try { const v = await modelRoutingApi.setDeptCap(office, tier); setView(v); setMsg({ kind: "ok", text: t("mrt.cap.saved") }); }
-    catch (e) { setMsg({ kind: "err", text: errText(e) }); reload(); } finally { setBusy(false); }
   };
   const orderChoices = providers.filter((p) => !draft.order.includes(p));
   const installOrder = view.install.order.map(name).join(", ");
@@ -134,31 +128,6 @@ export function AdminModelRouting() {
             {dirty && <Btn disabled={busy} onClick={() => { setDraft(draftOf(view)); setMsg(null); }}>{t("mrt.discard")}</Btn>}
           </div>
         )}
-
-        <div className="rounded-[10px] border border-line p-4" data-testid="mrt-caps">
-          <h3 className="text-[13px] font-semibold text-ink">{t("mrt.cap.title")}</h3>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-ink2">{t("mrt.cap.what")}</p>
-          {view.departments.length === 0
-            ? <p className="mt-2 text-[12.5px] text-mute">{t("mrt.cap.none")}</p>
-            : (
-              <ul className="mt-3 space-y-1.5">
-                {deptRows(view.departments).map(({ d, depth }) => {
-                  const st = capState(d);
-                  const from = view.departments.find((x) => x.office_id === d.from)?.name ?? "";
-                  return (
-                    <li key={d.office_id} data-testid={`mrt-cap-${d.office_id}`} className="flex flex-wrap items-center gap-2 text-[12.5px]" style={{ paddingLeft: depth * 16 }}>
-                      <span className="min-w-0 flex-1 truncate text-ink">{d.name}</span>
-                      {st === "inherited" && <span className="text-[11.5px] text-mute">{t("mrt.cap.inherited", { tier: t(`mrt.tier.${d.effective}`), dept: from })}</span>}
-                      <select data-testid={`mrt-cap-select-${d.office_id}`} aria-label={t("mrt.cap.for", { dept: d.name })} className={`${inputCls} w-44`} disabled={!edit} value={d.own}
-                        onChange={(e) => void setCap(d.office_id, e.target.value as "" | Tier)}>
-                        {capChoices().map((c) => <option key={c || "none"} value={c}>{c ? t("mrt.cap.upTo", { tier: t(`mrt.tier.${c}`) }) : t("mrt.cap.noOwn")}</option>)}
-                      </select>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-        </div>
       </div>
     </Panel>
   );
