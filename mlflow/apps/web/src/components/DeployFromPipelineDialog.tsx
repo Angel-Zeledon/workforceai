@@ -180,6 +180,9 @@ export function DeployFromPipelineDialog({
               <option value="api-key">{t('fromPipeline.authApiKey')}</option>
               {isAdmin && <option value="public">{t('fromPipeline.authPublic')}</option>}
             </select>
+            {authMode === 'public' && (
+              <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('fromPipeline.authPublicWarning')}</p>
+            )}
           </div>
         </AdvancedSection>
         {deploy.error && (

@@ -34,7 +34,7 @@ const SHELL_FILES = [
 ];
 
 // Paths served by the API (or rendered by it): never intercepted.
-const NETWORK_ONLY = /^\/(api|ws|llm|mcp|s|f|p|a|healthz|\.well-known)(\/|$)/;
+const NETWORK_ONLY = /^\/(api|ws|llm|mcp|s|f|c|embed|p|a|healthz|\.well-known)(\/|$)/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

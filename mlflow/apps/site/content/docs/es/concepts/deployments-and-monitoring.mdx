@@ -34,7 +34,7 @@ Quién puede llamar a un endpoint lo define su **Modo de autenticación**, que s
 |---|---|
 | **Miembros del espacio de trabajo** | Miembros con sesión iniciada del espacio de trabajo del despliegue, con un token de sesión o una clave de API. Es el valor predeterminado. |
 | **Clave de API** | Las mismas personas, y cuando la llamada se autentica con una clave de API, esa clave debe pertenecer a este espacio de trabajo o ser una clave personal que no esté ligada a ninguno. |
-| **Público** | Cualquier usuario con sesión iniciada, incluidas personas fuera del espacio de trabajo. Un administrador del espacio de trabajo debe elegirlo a propósito. Las llamadas desde fuera del espacio de trabajo tienen límite de tasa por dirección del cliente y no se registran, así que nadie puede leer tu tráfico ni distorsionar tu referencia de deriva. |
+| **Público** | Cualquiera que tenga la dirección, sin cuenta ni clave. Un administrador del espacio de trabajo debe elegirlo a propósito. Las llamadas desde fuera del espacio de trabajo tienen límite de tasa por dirección del cliente y no se registran, así que nadie puede leer tu tráfico ni distorsionar tu referencia de deriva. |
 
 Público no significa anónimo: cada llamante sigue necesitando una cuenta. Una clave con el alcance **predict** basta para llamar a un endpoint y nada más, lo que la convierte en la credencial adecuada para una aplicación. Consulta [Claves de API y alcances](/docs/api/api-keys/).
 

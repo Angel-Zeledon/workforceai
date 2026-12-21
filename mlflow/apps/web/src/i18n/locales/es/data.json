@@ -2043,6 +2043,9 @@
       "export": "Exportar",
       "exportBody": "Guarda las etiquetas finales, quién las puso, cuándo y la sugerencia mostrada, como una nueva versión del dataset. La versión anterior queda como estaba.",
       "column": "Columna de etiqueta",
+      "keepUnlabeled": "Conservar las filas sin etiqueta",
+      "leftOut_one": "Se quedará fuera {{count}} fila sin etiqueta.",
+      "leftOut_other": "Se quedarán fuera {{count}} filas sin etiqueta.",
       "exportNow": "Exportar etiquetas",
       "exported": "{{rows}} filas guardadas como versión {{version}} del dataset."
     }

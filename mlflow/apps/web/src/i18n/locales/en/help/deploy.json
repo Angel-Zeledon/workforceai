@@ -9,7 +9,7 @@
   },
   "accessMode": {
     "title": "Access",
-    "body": "Who may ask this deployment for predictions: only members of your workspace, anyone holding an API key, or any signed-in user. Pick the narrowest one that works."
+    "body": "Who may ask this deployment for predictions: only members of your workspace, anyone holding an API key, or anyone who has the address, without signing in. Pick the narrowest one that works."
   },
   "status": {
     "title": "Status",

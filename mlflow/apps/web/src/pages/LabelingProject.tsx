@@ -104,8 +104,15 @@ function Work({ project }: { project: Project }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
-      if (e.key === 'Enter' && item && canSubmit(project.task, value) && !send.isPending) send.mutate(false);
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Enter') {
+        // On a button Enter presses that button; only a label that is already chosen lets it save.
+        const button = el.closest('button, a');
+        if (button && !(button.hasAttribute('data-label') && button.getAttribute('aria-pressed') === 'true')) return;
+        if (!item || !canSubmit(project.task, value) || send.isPending) return;
+        e.preventDefault();
+        send.mutate(false);
+      }
       else if (e.key === 's' && item && !send.isPending) send.mutate(true);
       else if (keys[e.key.toLowerCase()]) choose(keys[e.key.toLowerCase()]!);
     };
@@ -144,6 +151,7 @@ function Work({ project }: { project: Project }) {
                 type="button"
                 onClick={() => choose(l.name)}
                 aria-pressed={on}
+                data-label={l.name}
                 className={`rounded-md border px-3 py-1.5 text-sm ${on ? 'text-white' : ''}`}
                 style={{ borderColor: labelColor(project.schema.labels, l.name), background: on ? labelColor(project.schema.labels, l.name) : undefined }}
               >
@@ -456,6 +464,9 @@ function Setup({ project }: { project: Project }) {
   const [who, setWho] = useState('');
   const [role, setRole] = useState<'annotator' | 'reviewer'>('annotator');
   const [column, setColumn] = useState('label');
+  const [keepUnlabeled, setKeepUnlabeled] = useState(false);
+  const progress = useQuery({ queryKey: ['labeling-progress', project.id], queryFn: () => labelingApi.progress(project.id) });
+  const leftOut = progress.data ? progress.data.total - progress.data.labeled : 0;
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['labeling-members', project.id] });
     void qc.invalidateQueries({ queryKey: ['labeling-al', project.id] });
@@ -469,7 +480,7 @@ function Setup({ project }: { project: Project }) {
     onSuccess: refresh,
   });
   const rank = useMutation({ mutationFn: () => labelingApi.runActiveLearning(project.id, al.data?.measure ?? 'margin'), onSuccess: refresh });
-  const exp = useMutation({ mutationFn: () => labelingApi.exportLabels(project.id, { column, only_labeled: true }), onSuccess: refresh });
+  const exp = useMutation({ mutationFn: () => labelingApi.exportLabels(project.id, { column, only_labeled: !keepUnlabeled }), onSuccess: refresh });
   const field = 'rounded-md border border-ink-300 px-2 py-1 text-sm dark:bg-ink-900';
   return (
     <>
@@ -513,6 +524,15 @@ function Setup({ project }: { project: Project }) {
       </Card>
       <Card header={<WithHelp id="data.lblExport">{t('labeling.setup.export')}</WithHelp>}>
         <p className="text-sm text-ink-500">{t('labeling.setup.exportBody')}</p>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={keepUnlabeled} onChange={(e) => setKeepUnlabeled(e.target.checked)} />
+          {t('labeling.setup.keepUnlabeled')}
+        </label>
+        {!keepUnlabeled && leftOut > 0 ? (
+          <p role="status" className="mt-1 text-sm text-amber-700 dark:text-amber-400">
+            {t('labeling.setup.leftOut', { count: leftOut })}
+          </p>
+        ) : null}
         <div className="mt-2 flex items-center gap-2">
           <input aria-label={t('labeling.setup.column')} className={field} value={column} onChange={(e) => setColumn(e.target.value)} />
           <HelpTip id="data.lblExportColumn" />

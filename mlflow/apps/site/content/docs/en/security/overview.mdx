@@ -26,7 +26,7 @@ Every request is checked twice: by who you are and by what you are doing.
 - **Roles.** Workspace roles and project roles decide what a person can see and change. A member with a read-only role cannot create, change or delete anything. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
 - **Isolation.** Workspaces are separate. When you ask for something in another workspace, you get "not found", so identifiers do not reveal what exists.
 - **API key scopes.** A key can be limited to `read`, `write`, `predict` or `admin`. A key never has more rights than the person who created it. Sensitive account actions, such as creating keys or changing a password, always need a signed-in session, not a key.
-- **Deployment access.** Each endpoint has an access mode: workspace members, API key or public (any signed-in user). Only a workspace admin can choose public. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+- **Deployment access.** Each endpoint has an access mode: workspace members, API key or public (anyone who has the URL, without signing in). Only a workspace admin can choose public. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
 - **Approvals.** For sensitive actions, such as moving a model to production, an approval workflow can require signatures before the action runs. See [Register and manage models](/docs/guides/models/registry/).
 
 ## Identity for organizations

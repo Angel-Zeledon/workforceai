@@ -9,7 +9,7 @@
   },
   "accessMode": {
     "title": "Acceso",
-    "body": "Quién puede pedir predicciones a este despliegue: solo miembros de tu espacio, cualquiera con una clave de API o cualquier usuario con sesión. Elige el más restringido que te sirva."
+    "body": "Quién puede pedir predicciones a este despliegue: solo miembros de tu espacio, quien tenga una clave de API, o cualquiera que tenga la dirección, sin iniciar sesión. Elige el más restringido que te sirva."
   },
   "status": {
     "title": "Estado",

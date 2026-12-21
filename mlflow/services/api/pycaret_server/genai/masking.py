@@ -6,7 +6,7 @@ match. Rules apply to every app or to one app (OTLP ``service.name``). Detectors
 checksum (cards: Luhn; IBAN: mod 97; Spanish DNI / NIE: check letter) only mask numbers that
 pass it, so order ids and timestamps stay readable.
 
-Rules run in a fixed order (cards and IBANs before phones, own expressions last) so that a
+Rules run in a fixed order (IBANs and cards before phones, own expressions last) so that a
 long number is masked once, by the most specific detector.
 """
 
@@ -21,6 +21,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import pii_numbers
 from pycaret_server.errors import ApiError
 
 DETECTORS = ("email", "phone", "card", "iban", "id_number", "ip_address", "regex")
@@ -34,14 +35,12 @@ DEFAULT_REPLACEMENT = {
     "regex": "[MASKED]",
 }
 #: Detectors run in this order; a span's text is masked by each enabled rule in turn.
-_ORDER = {d: n for n, d in enumerate(("card", "iban", "id_number", "email", "ip_address", "phone", "regex"))}
+_ORDER = {d: n for n, d in enumerate(("iban", "card", "id_number", "email", "ip_address", "phone", "regex"))}
 MAX_PATTERN = 300
 MAX_TEST_TEXT = 20_000
 
 _EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,24}\b")
 _IPV4 = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\d.]*\d)")
-_CARD = re.compile(r"(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-]*\d)")
-_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b")
 _ID = re.compile(r"\b(?:\d{3}-\d{2}-\d{4}|\d{8}-?[A-Za-z]|[XYZxyz]-?\d{7}-?[A-Za-z])\b")
 _PHONE = re.compile(r"(?<![\w+])\+?\(?\d[\d ().-]{6,22}\d(?![\w])")
 _DATE_LIKE = re.compile(r"^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?!\d)")
@@ -52,33 +51,6 @@ _NESTED_QUANT = re.compile(r"\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)\s*[+*{]")
 
 def _digits(s: str) -> str:
     return "".join(c for c in s if c.isdigit())
-
-
-def luhn_ok(number: str) -> bool:
-    d = _digits(number)
-    if not 13 <= len(d) <= 19 or len(set(d)) == 1:
-        return False
-    total = 0
-    for i, ch in enumerate(reversed(d)):
-        n = int(ch)
-        if i % 2:
-            n *= 2
-            if n > 9:
-                n -= 9
-        total += n
-    return total % 10 == 0
-
-
-def iban_ok(value: str) -> bool:
-    v = value.replace(" ", "").upper()
-    if not 15 <= len(v) <= 34:
-        return False
-    moved = v[4:] + v[:4]
-    try:
-        num = int("".join(str(int(c, 36)) for c in moved))
-    except ValueError:
-        return False
-    return num % 97 == 1
 
 
 def id_ok(value: str) -> bool:
@@ -107,11 +79,15 @@ def phone_ok(value: str) -> bool:
     return bool(seps)
 
 
+#: Numbers with a checksum: found by testing where they end, not by a pattern alone.
+_SPANS: dict[str, Callable[[str], list[tuple[int, int]]]] = {
+    "card": pii_numbers.card_spans,
+    "iban": pii_numbers.iban_spans,
+}
+
 _BUILTIN: dict[str, tuple[re.Pattern[str], Callable[[str], bool] | None]] = {
     "email": (_EMAIL, None),
     "ip_address": (_IPV4, None),
-    "card": (_CARD, luhn_ok),
-    "iban": (_IBAN, iban_ok),
     "id_number": (_ID, id_ok),
     "phone": (_PHONE, phone_ok),
 }
@@ -158,13 +134,16 @@ class Rule:
         if self.detector == "regex":
             self._rx = compile_pattern(self.pattern)
             self._check: Callable[[str], bool] | None = None
-        else:
+        elif self.detector not in _SPANS:
             self._rx, self._check = _BUILTIN[self.detector]
 
     def applies_to(self, service_name: str | None) -> bool:
         return self.service is None or self.service == service_name
 
     def apply(self, text: str) -> tuple[str, int]:
+        if self.detector in _SPANS:
+            spans = _SPANS[self.detector](text)
+            return pii_numbers.replace_spans(text, spans, lambda _n: self.replacement), len(spans)
         n = 0
 
         def sub(m: re.Match[str]) -> str:

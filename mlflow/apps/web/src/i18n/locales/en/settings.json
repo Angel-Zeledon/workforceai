@@ -767,6 +767,9 @@
         "rls_attribute_missing": "The member has no value for the attribute the rules use.",
         "rls_column_missing": "The filter column is not in the data."
       },
+      "notEnforced": "Rules do not apply to this member because of their role: they see all {{visible}} rows.",
+      "neverFiltered": "Rules do not apply to: {{roles}}. Only viewer, annotator and service_account are filtered.",
+      "filtersNobody": "Filters nobody",
       "notProtected": "This data source has no rules: the member sees every row they can read.",
       "filter": "Filter",
       "limitHint": "Rules count against the evaluation limit shown in Usage."

@@ -46,8 +46,13 @@ export interface MemberAttributes {
   attributes: Record<string, string[]>;
 }
 
+/** Workspace roles the server filters. Everyone above them reads the data unfiltered. */
+export const FILTERED_ROLES: ReadonlySet<string> = new Set(['viewer', 'service_account', 'annotator']);
+
 export interface RlsPreview {
   protected: boolean;
+  /** False for roles that are never filtered: they see every row, whatever the rules say. */
+  enforced: boolean;
   role: string;
   attributes: Record<string, string[]>;
   allowed: boolean;

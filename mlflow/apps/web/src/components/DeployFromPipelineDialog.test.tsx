@@ -8,6 +8,7 @@ import { DeployFromPipelineDialog } from './DeployFromPipelineDialog';
 
 const createMock = vi.fn();
 const suggestionMock = vi.fn();
+const access = vi.hoisted(() => ({ isAdmin: false }));
 
 vi.mock('@/api/endpoints', () => ({
   deploymentsApi: {
@@ -16,7 +17,7 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
-  useWorkspaceAccess: () => ({ isAdmin: false, canWrite: true }),
+  useWorkspaceAccess: () => ({ isAdmin: access.isAdmin, canWrite: true }),
 }));
 
 function conflict(slug: string) {
@@ -40,6 +41,7 @@ function open() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  access.isAdmin = false;
   suggestionMock.mockRejectedValue(new Error('none'));
 });
 
@@ -59,6 +61,16 @@ describe('<DeployFromPipelineDialog>', () => {
     await userEvent.clear(input);
     await userEvent.type(input, 'my model_v1');
     expect(input.value).toBe('my-model-v1');
+  });
+
+  it('says that a public deployment needs no sign-in before it is created', async () => {
+    access.isAdmin = true;
+    open();
+    const mode = document.querySelector('option[value="public"]')!.closest('select')!;
+    expect(screen.queryByText(/without signing in and without a key/i)).not.toBeInTheDocument();
+    expect(mode).not.toHaveTextContent(/signed-in user/i);
+    await userEvent.selectOptions(mode, 'public');
+    expect(screen.getByText(/without signing in and without a key/i)).toBeInTheDocument();
   });
 
   it('offers a free name when the slug is already taken', async () => {

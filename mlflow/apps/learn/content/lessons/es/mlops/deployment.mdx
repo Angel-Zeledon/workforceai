@@ -101,7 +101,7 @@ Por último, planifica la vuelta atrás. El equipo despliega la versión 3 un ma
 ## Cómo lo hace mymlflow
 
 - **Endpoints y slugs.** Un despliegue tiene un slug de endpoint: entre 3 y 64 caracteres, letras minúsculas, dígitos y guiones. Los slugs deben ser únicos en la instalación.
-- **Modos de acceso.** Elige quién puede llamarlo: Miembros del espacio de trabajo, Clave de API o Público (cualquier usuario con sesión iniciada). Solo un administrador del espacio de trabajo puede elegir Público.
+- **Modos de acceso.** Elige quién puede llamarlo: Miembros del espacio de trabajo, Clave de API o Público (cualquiera que tenga la dirección, sin iniciar sesión). Solo un administrador del espacio de trabajo puede elegir Público.
 - **Versiones.** Un despliegue se respalda en una versión de pipeline o de modelo registrado. La pestaña Versiones lista cada versión con su hash SHA-256 y te permite volver a una versión anterior de la misma familia. El endpoint recarga el modelo en la siguiente predicción.
 - **Ambos estilos de servicio.** La pestaña Probar tiene Probar una predicción (tiempo real, filas en JSON) y Predicción por lotes (sube un archivo CSV, Excel o Parquet y descarga el resultado).
 - **Tu propia infraestructura.** El kit de despliegue exporta un contenedor para Docker, AWS, Azure, Google Cloud o Kubernetes si prefieres servir el modelo en otro lugar.

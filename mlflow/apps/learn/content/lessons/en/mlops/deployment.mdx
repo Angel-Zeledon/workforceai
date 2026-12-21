@@ -100,7 +100,7 @@ Finally, plan the way back. The team deploys version 3 on a Tuesday. By Wednesda
 ## How mymlflow does it
 
 - **Endpoints and slugs.** A deployment has an endpoint slug: 3 to 64 characters, lowercase letters, digits and dashes. Slugs must be unique on the installation.
-- **Access modes.** Choose who may call it: Workspace members, API key, or Public (any signed-in user). Only a workspace admin can choose Public.
+- **Access modes.** Choose who may call it: Workspace members, API key, or Public (anyone who has the URL, without signing in). Only a workspace admin can choose Public.
 - **Versions.** A deployment is backed by a versioned pipeline or registered model version. The Versions tab lists each version with its SHA-256 hash and lets you roll back to an older one in the same family. The endpoint reloads the model on the next prediction.
 - **Both serving styles.** The Test tab has Test a prediction (real time, JSON rows) and Batch predict (upload a CSV, Excel or Parquet file and download the result).
 - **Your own infrastructure.** The deployment kit exports a container for Docker, AWS, Azure, Google Cloud or Kubernetes if you prefer to serve elsewhere.

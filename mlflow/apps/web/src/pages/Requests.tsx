@@ -5,14 +5,14 @@
  * actions the caller may take) on the right. `?request=<id>` selects one, so a notification can
  * link straight to it.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MessageSquarePlus } from 'lucide-react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { requestsApi, REQUEST_STATUSES, type DataRequest, type RequestStatus } from '@/api/requests';
 import { NewRequestDialog } from '@/components/requests/NewRequestDialog';
-import { RequestDetail } from '@/components/requests/RequestDetail';
+import { RequestDetail, type RequestDraft } from '@/components/requests/RequestDetail';
 import { PriorityPill, RequestStatusPill } from '@/components/requests/requestUi';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -57,6 +57,13 @@ export function Requests() {
     { value: '', label: t('filters.all') },
     ...REQUEST_STATUSES.map((s) => ({ value: s, label: `${t(`status.${s}`)}${counts ? ` (${counts[s]})` : ''}` })),
   ];
+  // Text not sent yet, per request: moving to another one neither carries it over nor loses it.
+  const drafts = useRef(new Map<string, RequestDraft>());
+  const draftOf = (id: string) => {
+    const found = drafts.current.get(id) ?? { comment: '', brief: null, briefBy: 'human' as const };
+    drafts.current.set(id, found);
+    return found;
+  };
   const mineOptions: { value: Mine; label: string }[] = [
     { value: 'any', label: t('filters.mineAny') },
     { value: 'asked', label: t('filters.mineAsked') },
@@ -114,7 +121,7 @@ export function Requests() {
         <section aria-live="polite">
           {selected ? (
             <Card>
-              <RequestDetail wsId={wsId} requestId={selected} onClose={() => select('')} />
+              <RequestDetail key={selected} wsId={wsId} requestId={selected} draft={draftOf(selected)} onClose={() => select('')} />
             </Card>
           ) : (
             <p className="rounded-lg bg-ink-50 px-3 py-6 text-center text-sm text-ink-500 dark:bg-ink-900 dark:text-ink-400">

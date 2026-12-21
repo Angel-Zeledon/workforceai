@@ -20,6 +20,7 @@ from typing import Any
 
 from fastapi import status
 
+from pycaret_server import pii_numbers
 from pycaret_server.errors import ApiError
 from pycaret_server.llm_eval import scoring
 from pycaret_server.llm_eval.monitor import answer_of
@@ -128,8 +129,6 @@ def output_blocks_stream(cfg: dict[str, Any]) -> bool:
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 _PHONE = re.compile(r"(?<![\w.])(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,4}\)[ .-]?)?\d{3}[ .-]?\d{3,4}[ .-]?\d{2,4}(?!\w|\.\d)")  # a sentence-ending dot is not part of the number
-_CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
-_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b")
 _SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
 _IP = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])")
 _ID_ES = re.compile(r"\b(?:\d{8}|[XYZxyz]\d{7})[- ]?[A-Za-z]\b")
@@ -140,41 +139,19 @@ _SECRET = re.compile(
 _LABEL = {"email": "EMAIL", "phone": "PHONE", "card": "CARD", "iban": "IBAN", "ssn": "SSN", "ip": "IP", "id_es": "ID", "secret": "SECRET"}
 
 
-def _luhn(digits: str) -> bool:
-    total, alt = 0, False
-    for ch in reversed(digits):
-        d = int(ch)
-        if alt:
-            d *= 2
-            d -= 9 if d > 9 else 0
-        total += d
-        alt = not alt
-    return total % 10 == 0
-
-
-def _iban_ok(raw: str) -> bool:
-    s = raw.replace(" ", "")
-    if not 15 <= len(s) <= 34:
-        return False
-    moved = s[4:] + s[:4]
-    num = "".join(str(int(c, 36)) for c in moved)
-    return int(num) % 97 == 1
-
-
 def _spans(text: str, kinds: list[str]) -> list[tuple[int, int, str]]:
     found: list[tuple[int, int, str]] = []
+    # Numbers with a checksum first; phones are looked for in what is left, so that a phone found
+    # across the start of a card does not hide the card.
+    checked = [(a, b, "card") for a, b in pii_numbers.card_spans(text)] if "card" in kinds else []
+    if "iban" in kinds:
+        checked += [(a, b, "iban") for a, b in pii_numbers.iban_spans(text)]
+    found += checked
     for kind in kinds:
         if kind == "email":
             found += [(m.start(), m.end(), kind) for m in _EMAIL.finditer(text)]
         elif kind == "secret":
             found += [(m.start(), m.end(), kind) for m in _SECRET.finditer(text)]
-        elif kind == "card":
-            for m in _CARD.finditer(text):
-                digits = re.sub(r"\D", "", m.group(0))
-                if 13 <= len(digits) <= 19 and _luhn(digits):
-                    found.append((m.start(), m.end(), kind))
-        elif kind == "iban":
-            found += [(m.start(), m.end(), kind) for m in _IBAN.finditer(text) if _iban_ok(m.group(0))]
         elif kind == "ssn":
             found += [(m.start(), m.end(), kind) for m in _SSN.finditer(text)]
         elif kind == "ip":
@@ -182,7 +159,8 @@ def _spans(text: str, kinds: list[str]) -> list[tuple[int, int, str]]:
         elif kind == "id_es":
             found += [(m.start(), m.end(), kind) for m in _ID_ES.finditer(text)]
         elif kind == "phone":
-            for m in _PHONE.finditer(text):
+            rest = pii_numbers.replace_spans(text, pii_numbers.join_spans((a, b) for a, b, _ in checked), lambda n: "\n" * n)
+            for m in _PHONE.finditer(rest):
                 digits = re.sub(r"\D", "", m.group(0))
                 if 9 <= len(digits) <= 15:
                     found.append((m.start(), m.end(), kind))

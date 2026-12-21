@@ -81,7 +81,8 @@
     "authLabel": "Auth mode",
     "authWorkspace": "workspace — JWT of a workspace member",
     "authApiKey": "api-key — callers send a workspace API key",
-    "authPublic": "public — any signed-in user (workspace admins only)",
+    "authPublic": "Public: anyone with the address, no sign-in",
+    "authPublicWarning": "Anyone who has the address can ask for predictions, without signing in and without a key.",
     "submit": "Deploy",
     "submitting": "Deploying…"
   },

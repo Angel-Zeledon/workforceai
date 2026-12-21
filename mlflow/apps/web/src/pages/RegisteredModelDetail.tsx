@@ -771,6 +771,9 @@ function DeployDialog({
             <option value="api-key">{t('deployDialog.authApiKey')}</option>
             {isAdmin && <option value="public">{t('deployDialog.authPublic')}</option>}
           </select>
+            {authMode === 'public' && (
+              <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('deployDialog.authPublicWarning')}</p>
+            )}
         </div>
 
         {deploy.error && <ErrorBanner error={deploy.error} />}

@@ -81,7 +81,8 @@
     "authLabel": "Modo de autenticación",
     "authWorkspace": "Espacio de trabajo: JWT de un miembro del espacio",
     "authApiKey": "Clave de API: quien llama envía una clave de API del espacio de trabajo",
-    "authPublic": "Público: cualquier usuario con sesión (solo administradores del espacio)",
+    "authPublic": "Público: cualquiera con la dirección, sin iniciar sesión",
+    "authPublicWarning": "Cualquiera que tenga la dirección podrá pedir predicciones, sin iniciar sesión y sin clave.",
     "submit": "Desplegar",
     "submitting": "Desplegando…"
   },

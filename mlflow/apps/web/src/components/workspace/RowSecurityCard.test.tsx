@@ -127,7 +127,7 @@ describe('RowSecurityCard', () => {
   });
 
   it('shows the refusal of a view-as preview', async () => {
-    m.preview.mockResolvedValue({ protected: true, allowed: false, code: 'rls_attribute_missing', clauses: [] });
+    m.preview.mockResolvedValue({ protected: true, enforced: true, allowed: false, code: 'rls_attribute_missing', clauses: [] });
     wrap(<RowSecurityCard wsId="ws1" />);
     const user = userEvent.setup();
     await screen.findByText(/No rules yet/);
@@ -140,6 +140,36 @@ describe('RowSecurityCard', () => {
     await user.click(screen.getByRole('button', { name: 'Preview' }));
     expect(await screen.findByText(/no value for the attribute/i)).toBeInTheDocument();
     expect(m.preview).toHaveBeenCalledWith('ws1', { data_source_id: 'ds1', user_id: 'u1' });
+  });
+
+  it('says when a member is never filtered instead of showing filtered rows', async () => {
+    m.attributes.mockResolvedValue([{ user_id: 'u2', email: 'ed@example.com', role: 'member', attributes: {} }]);
+    m.preview.mockResolvedValue({ protected: true, enforced: false, allowed: true, code: null, clauses: [], visible_rows: 4 });
+    wrap(<RowSecurityCard wsId="ws1" />);
+    const user = userEvent.setup();
+    const pick = (end: string) => screen.getAllByRole('combobox').find((s) => s.id.endsWith(end))!;
+    await waitFor(() => expect(pick('-vm').querySelectorAll('option').length).toBeGreaterThan(1));
+    await user.selectOptions(pick('-vm'), 'u2');
+    await user.selectOptions(pick('-vd'), 'ds1');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText(/they see all 4 rows/)).toBeInTheDocument();
+  });
+
+  it('warns about rules for roles that are never filtered', async () => {
+    const rule = { target_id: 'ds1', column: 'region', op: 'in', enabled: true, value_source: { attr: 'region' } };
+    m.policies.mockResolvedValue([
+      { ...rule, id: 'p1', name: 'Members', subjects: [{ type: 'role', id: 'member' }] },
+      { ...rule, id: 'p2', name: 'Readers', subjects: [{ type: 'role', id: 'viewer' }] },
+    ]);
+    wrap(<RowSecurityCard wsId="ws1" />);
+    await screen.findByText('Members');
+    expect(screen.getAllByText('Filters nobody')).toHaveLength(1);
+    const user = userEvent.setup();
+    expect(screen.queryByText(/Rules do not apply to/)).not.toBeInTheDocument();
+    const ids = screen.getByLabelText('Names or ids');
+    await user.clear(ids);
+    await user.type(ids, 'viewer, admin');
+    expect(screen.getByText(/Rules do not apply to: admin/)).toBeInTheDocument();
   });
 
   it('saves member attributes', async () => {

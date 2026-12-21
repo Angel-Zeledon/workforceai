@@ -316,6 +316,7 @@ def preview_view_as(
 
     A refusal (no policy, no attribute value, missing column) is the answer, not an error:
     ``allowed`` is false and ``code`` says why, exactly as that member would be refused.
+    ``enforced`` is false for roles that are never filtered: they see every row.
     """
     from pycaret_server.api import ask_data
 
@@ -327,6 +328,7 @@ def preview_view_as(
     policies = bi_security.rowsec.policies_for(db, workspace_id, "data_source", ds.id)
     out: dict[str, Any] = {
         "protected": bool(policies),
+        "enforced": viewer.enforced,
         "role": viewer.role,
         "attributes": viewer.attrs,
         "allowed": True,

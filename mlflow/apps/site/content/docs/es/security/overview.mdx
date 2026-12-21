@@ -27,7 +27,7 @@ Cada solicitud se comprueba dos veces: por quién eres y por lo que intentas hac
 - **Roles.** Los roles del espacio de trabajo y de proyecto deciden lo que una persona puede ver y cambiar. Un miembro con un rol de solo lectura no puede crear, cambiar ni eliminar nada. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
 - **Aislamiento.** Los espacios de trabajo son independientes. Si pides algo de otro espacio de trabajo, recibes "no encontrado", así que los identificadores no revelan qué existe.
 - **Alcances de las claves de API.** Una clave puede limitarse a `read`, `write`, `predict` o `admin`. Una clave nunca tiene más derechos que la persona que la creó. Las acciones sensibles de la cuenta, como crear claves o cambiar una contraseña, siempre requieren una sesión iniciada, no una clave.
-- **Acceso a los despliegues.** Cada endpoint tiene un modo de acceso: miembros del espacio de trabajo, clave de API o público (cualquier usuario con sesión iniciada). Solo un administrador del espacio de trabajo puede elegir público. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+- **Acceso a los despliegues.** Cada endpoint tiene un modo de acceso: miembros del espacio de trabajo, clave de API o público (cualquiera que tenga la dirección, sin iniciar sesión). Solo un administrador del espacio de trabajo puede elegir público. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
 - **Aprobaciones.** Para acciones sensibles, como pasar un modelo a producción, un flujo de aprobación puede exigir firmas antes de ejecutar la acción. Consulta [Registrar y gestionar modelos](/docs/guides/models/registry/).
 
 ## Identidad para organizaciones

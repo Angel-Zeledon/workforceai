@@ -147,6 +147,28 @@ describe('Requests page', () => {
     expect(await screen.findByText(/Request #8 sent/)).toBeInTheDocument();
   });
 
+  it('keeps what is being written for one request out of the others', async () => {
+    const mine = { ...base, status: 'accepted' as const, assignee: { id: 'u-dani', name: 'Dani' } };
+    const other = { ...mine, id: 'r2', number: 8, title: 'How much stock?', brief: 'Brief of stock' };
+    m.list.mockResolvedValue({ items: [mine, other], total: 2, counts, usage: { open: 2, max: 20 } });
+    m.get.mockImplementation((_ws: string, id: string) => Promise.resolve(id === 'r2' ? other : mine));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /Which customers/ }));
+    await userEvent.type(await screen.findByLabelText('Add a comment'), 'half a comment');
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit brief' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Brief' }), 'BRIEF A');
+
+    await userEvent.click(screen.getByRole('button', { name: /How much stock/ }));
+    expect(await screen.findByText('Brief of stock')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('BRIEF A')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Add a comment')).toHaveValue('');
+
+    // Going back finds the text again: nothing written is lost.
+    await userEvent.click(screen.getByRole('button', { name: /Which customers/ }));
+    expect(await screen.findByDisplayValue('BRIEF A')).toBeInTheDocument();
+    expect(screen.getByLabelText('Add a comment')).toHaveValue('half a comment');
+  });
+
   it('lets the team accept, and tells what was prepared', async () => {
     m.accept.mockResolvedValue({
       request: { ...base, status: 'accepted', assignee: { id: 'u-dani', name: 'Dani' } },

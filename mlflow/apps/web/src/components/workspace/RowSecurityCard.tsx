@@ -6,6 +6,7 @@ import { Eye } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import {
+  FILTERED_ROLES,
   formatAttributes,
   parseAttributes,
   rowSecurityApi,
@@ -101,6 +102,9 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
 
   const sourceName = (sid: string) => sources.data?.find((s) => s.id === sid)?.name ?? sid;
   const draft = buildPolicy({ name, dataSource, column, op, kind, attr, literal, subjectType, subjectIds });
+
+  const neverFiltered = subjectType === 'role' ? splitList(subjectIds).filter((r) => !FILTERED_ROLES.has(r)) : [];
+  const filtersNobody = (p: RlsPolicy) => p.subjects.every((s) => s.type === 'role' && !FILTERED_ROLES.has(s.id));
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['rls-policies', wsId] });
   const create = useMutation({
@@ -206,6 +210,9 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
                       onChange={() => toggle.mutate(p)}
                       aria-label={`${t('security.rls.enabled')} ${p.name}`}
                     />
+                    {filtersNobody(p) && (
+                      <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">{t('security.rls.filtersNobody')}</span>
+                    )}
                   </td>
                   <td className="py-2 text-right">
                     <Button className="!text-red-600 dark:!text-red-400" onClick={() => setTarget(p)}>
@@ -281,6 +288,11 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
         <div>
           <label className="field" htmlFor={`${id}-si`}>{t('security.rls.subjectIds')}</label>
           <input id={`${id}-si`} className="input" value={subjectIds} placeholder={t('security.rls.subjectPlaceholder')} onChange={(e) => setSubjectIds(e.target.value)} />
+          {neverFiltered.length > 0 && (
+            <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+              {t('security.rls.neverFiltered', { roles: neverFiltered.join(', ') })}
+            </p>
+          )}
         </div>
         <div className="flex items-end gap-2 md:col-span-3">
           <Button type="submit" variant="primary" disabled={!draft || create.isPending}>
@@ -357,7 +369,9 @@ export function RowSecurityCard({ wsId }: { wsId: string }) {
           <p role="status" className="mt-3 text-sm">
             {!preview.protected
               ? t('security.rls.notProtected')
-              : preview.allowed
+              : !preview.enforced
+                ? t('security.rls.notEnforced', { visible: preview.visible_rows ?? 0 })
+                : preview.allowed
                 ? t('security.rls.visible', { visible: preview.visible_rows ?? 0 })
                 : `${t('security.rls.refused')}: ${t(`security.rls.refusal.${preview.code}`, { defaultValue: preview.code ?? '' })}`}
           </p>

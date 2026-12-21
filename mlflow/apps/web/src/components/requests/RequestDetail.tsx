@@ -23,18 +23,38 @@ const INPUT =
 
 type Dialogs = 'accept' | 'decline' | 'deliver' | null;
 
-export function RequestDetail({ wsId, requestId, onClose }: { wsId: string; requestId: string; onClose: () => void }) {
+/** What is being written for one request; the page keeps it while another request is open. */
+export interface RequestDraft {
+  comment: string;
+  brief: string | null;
+  briefBy: 'human' | 'assistant';
+}
+
+export function RequestDetail({ wsId, requestId, draft: kept, onClose }: { wsId: string; requestId: string; draft: RequestDraft; onClose: () => void }) {
   const { t } = useTranslation('requests');
   const qc = useQueryClient();
   const me = useAuthStore((s) => s.user);
   const { isAdmin } = useWorkspaceAccess(wsId);
   const [dialog, setDialog] = useState<Dialogs>(null);
-  const [comment, setComment] = useState('');
+  const [comment, showComment] = useState(kept.comment);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [editBrief, setEditBrief] = useState<string | null>(null);
-  const [draftBy, setDraftBy] = useState<'human' | 'assistant'>('human');
+  const [editBrief, showBrief] = useState<string | null>(kept.brief);
+  const [draftBy, showDraftBy] = useState<'human' | 'assistant'>(kept.briefBy);
   const [draftNote, setDraftNote] = useState<string | null>(null);
+  // Written through to the page's copy, also when an answer arrives after this request was closed.
+  const setComment = (v: string) => {
+    kept.comment = v;
+    showComment(v);
+  };
+  const setEditBrief = (v: string | null) => {
+    kept.brief = v;
+    showBrief(v);
+  };
+  const setDraftBy = (v: RequestDraft['briefBy']) => {
+    kept.briefBy = v;
+    showDraftBy(v);
+  };
 
   const key = ['request', wsId, requestId];
   const req = useQuery({ queryKey: key, queryFn: () => requestsApi.get(wsId, requestId), enabled: !!requestId });

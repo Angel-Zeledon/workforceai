@@ -51,6 +51,8 @@ export default defineConfig({
       // Public share pages rendered by the API.
       '^/s/.*': { target: 'http://127.0.0.1:8021', changeOrigin: true },
       '^/f/.*': { target: 'http://127.0.0.1:8021', changeOrigin: true },
+      '^/c/.*': { target: 'http://127.0.0.1:8021', changeOrigin: true },
+      '^/embed/.*': { target: 'http://127.0.0.1:8021', changeOrigin: true },
     },
   },
   build: {

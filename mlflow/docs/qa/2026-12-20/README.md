@@ -30,26 +30,34 @@ No está confirmado que sean los mismos errores que el dueño vio en producción
     columnas; límite de frescura con coma.
   - g6: presupuesto del endpoint, límites de calidad y presupuesto de evaluación, presupuesto del agente.
   - Además (MEDIA): presupuesto mensual negativo, cajas numéricas del agente, disparador que quedaba en 1 segundo.
+- Datos personales, permisos y textos perdidos (2026-12-21). De las ALTA:
+  - g6: IBAN y tarjetas que no se ocultaban junto a otros números o palabras (trazas, guardarraíles y ataques de prueba;
+    ahora en un solo sitio, `pii_numbers.py`).
+  - g4: «Público» dice que cualquiera con la dirección puede llamarlo, también en la documentación y el curso.
+  - g8: «Ver como» respeta el rol y avisa de las reglas que no filtran a nadie; enlaces `/c/` de clientes y `/embed/`
+    (faltaban en nginx, en Vite y en `sw.js`).
+  - g7: lo escrito en una solicitud ya no pasa a otra ni se pierde al cambiar.
+  - g1: Enter sobre «Saltar»; exportar etiquetas avisa de las filas que quedan fuera y permite conservarlas.
+  - Además: Ctrl+S ya no salta (MEDIA) y «Guardar» con Enter envía una sola vez (BAJA).
 
-Estos últimos tienen pruebas automáticas, pero no se han vuelto a probar en el navegador.
+Todo esto tiene pruebas automáticas, pero no se han vuelto a probar en el navegador.
 
 ## Orden propuesto para lo que falta
 
-1. **Datos personales:** enmascarado de IBAN y guardarraíles de tarjetas (g6); «Público» mal explicado (g4); «Ver como» (g8).
-2. **Resultados falsos:** prueba t pareada y de dos muestras, «mejor modelo» al azar o el peor, «Y si» (g3); retención 100
+1. **Resultados falsos:** prueba t pareada y de dos muestras, «mejor modelo» al azar o el peor, «Y si» (g3); retención 100
    veces menor, apilados, enlace público, medida que mueve sus filtros (g5); horizonte ignorado (g2).
-3. **Pérdida de datos:** exportar etiquetas y «Saltar» (g1); texto de una solicitud guardado en otra (g7); acentos
-   destruidos y RAG «recursive» (g6); «Añadir: sin vacíos» (g5).
-4. **No funciona:** Flujos y reentrenamiento programado (g7); series temporales (g2, g3, g4); Kaplan-Meier, Cox y Prophet
-   (g3); enlaces `/c/` de clientes (g8); «Enviar ahora», Markdown y columnas del catálogo (g5).
-5. MEDIA y BAJA, y las partes no cubiertas.
+2. **Pérdida de datos:** acentos destruidos y RAG «recursive» (g6); «Añadir: sin vacíos» (g5).
+3. **No funciona:** Flujos y reentrenamiento programado (g7); series temporales (g2, g3, g4); Kaplan-Meier, Cox y Prophet
+   (g3); «Enviar ahora», Markdown y columnas del catálogo (g5).
+4. MEDIA y BAJA, y las partes no cubiertas.
 
 Otros campos con el mismo fallo de la coma, sin revisar: presupuestos de `ragops`, `PipelineDialog`, `servingUi`,
 `DriftReports`, `PublicFormCard`, `LlmCandidatesPanel`, `TrialActionDialog`, `FairnessDecisionPanel`, y en agentes
 `PublishTab`, `MemoryTab` y `EvalsTab`. Usar `lib/numberText.ts` y `components/ui/DraftInputs.tsx`.
 
-Fallos de pruebas ya presentes en `main`: `i18n.test.tsx` (`errors`, `help`), 5 casos «spanner» de `test_queries_unit.py`
-y `test_audit_export.py::test_member_changes_emit_events`.
+Fallos de pruebas ya presentes en `main`: `i18n.test.tsx` (`errors`, `help`), 5 casos «spanner» de `test_queries_unit.py`,
+`test_audit_export.py::test_member_changes_emit_events`, 2 de
+`test_genai_settings.py` y 3 de `test_public_forms.py` (esperan otro código de error al negar el permiso).
 
 Pendiente de ver en vivo: cancelar un entrenamiento real. Sin arreglar: los trabajos de GPU esperan para siempre si no
 hay un trabajador con GPU.

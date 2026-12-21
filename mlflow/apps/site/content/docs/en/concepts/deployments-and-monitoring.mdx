@@ -33,7 +33,7 @@ Who may call an endpoint is its **Auth mode**, set when you create it:
 |---|---|
 | **Workspace members** | Signed-in members of the deployment's workspace, with a session token or an API key. This is the default. |
 | **API key** | The same people, and when the call authenticates with an API key, that key must belong to this workspace or be a personal key that is not bound to one. |
-| **Public** | Any signed-in user, including people outside the workspace. A workspace administrator has to choose this on purpose. Calls from outside the workspace are rate limited per client address and are not recorded, so strangers cannot read your traffic back or distort your drift reference. |
+| **Public** | Anyone who has the URL, with no account and no key. A workspace administrator has to choose this on purpose. Calls from outside the workspace are rate limited per client address and are not recorded, so strangers cannot read your traffic back or distort your drift reference. |
 
 Public does not mean anonymous: every caller still needs an account. A key with the **predict** scope is enough to call an endpoint and nothing else, which makes it the right credential for an application. See [API keys and scopes](/docs/api/api-keys/).
 

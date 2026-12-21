@@ -3,8 +3,8 @@
 A *policy* adds a mandatory row filter ``column in values`` on a target (a data source today,
 a semantic entity later). The values come from the viewer (an attribute of the member, the
 member's role or id) or are fixed. A viewer is *enforced* when their role cannot read the
-data anyway (viewer, service account, annotator), when they come through an embed token, or
-when an admin previews "view as". Owners, admins and editor roles bypass.
+data anyway (viewer, service account, annotator) or when they come through an embed token.
+Owners, admins and editor roles bypass, and "view as" shows a member exactly what applies to them.
 
 Rules that never bend:
 
@@ -28,7 +28,7 @@ import hashlib
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pandas as pd
@@ -37,7 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
-from pycaret_server.db import MemberAttribute, RlsPolicy, WorkspaceMember
+from pycaret_server.db import MemberAttribute, RlsPolicy, User, WorkspaceMember
 from pycaret_server.errors import ApiError
 
 #: Workspace roles that cannot read the data directly: row security applies to them.
@@ -133,7 +133,7 @@ def viewer_for(db: Session, user: Any, workspace_id: str) -> Viewer:
 
 
 def viewer_view_as(db: Session, admin: Any, workspace_id: str, user_id: str) -> Viewer:
-    """An admin previews what ``user_id`` sees. Always enforced, whatever that member's role."""
+    """An admin previews what ``user_id`` sees, filtered only if that member would be."""
     from pycaret_server.api.workspaces import _require_admin
 
     _require_admin(admin, db, workspace_id)
@@ -144,14 +144,7 @@ def viewer_view_as(db: Session, admin: Any, workspace_id: str, user_id: str) -> 
     )
     if m is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "rls_user_not_member", "that user is not a member")
-    return Viewer(
-        workspace_id,
-        user_id,
-        m.role,
-        attrs=member_attrs(db, workspace_id, user_id),
-        kind="view_as",
-        enforced=True,
-    )
+    return replace(viewer_for(db, db.get(User, user_id), workspace_id), kind="view_as")
 
 
 def viewer_from_embed(claims: Any) -> Viewer:

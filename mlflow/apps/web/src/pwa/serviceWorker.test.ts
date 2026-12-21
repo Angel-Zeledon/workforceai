@@ -73,11 +73,11 @@ describe('sw.js', () => {
     expect(SRC).toContain("'__SW_VERSION__'");
   });
 
-  it.each(['/api/v1/me', '/api/v1/runs/1/events/ws', '/ws/x', '/llm/v1/chat', '/mcp', '/s/tok', '/f/tok', '/p/x.csv', '/a/tok', '/healthz', '/.well-known/x'])(
+  it.each(['/api/v1/me', '/api/v1/runs/1/events/ws', '/ws/x', '/llm/v1/chat', '/mcp', '/s/tok', '/f/tok', '/c/tok', '/embed/d/tok', '/p/x.csv', '/a/tok', '/healthz', '/.well-known/x'])(
     'never intercepts %s',
     (path) => {
       const { handlers } = load();
-      const { event, respondWith } = fetchEvent(path);
+      const { event, respondWith } = fetchEvent(path, { mode: 'navigate' });
       handlers.fetch!(event);
       expect(respondWith).not.toHaveBeenCalled();
     },

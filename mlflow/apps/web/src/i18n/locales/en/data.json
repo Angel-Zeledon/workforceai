@@ -2043,6 +2043,9 @@
       "export": "Export",
       "exportBody": "Saves the final labels, who set them, when, and any suggestion shown, as a new dataset version. The earlier version stays as it was.",
       "column": "Label column",
+      "keepUnlabeled": "Keep the rows without a label",
+      "leftOut_one": "{{count}} row without a label will be left out.",
+      "leftOut_other": "{{count}} rows without a label will be left out.",
       "exportNow": "Export labels",
       "exported": "{{rows}} rows saved as dataset version {{version}}."
     }

@@ -322,10 +322,8 @@ def test_view_as_shows_exactly_what_the_member_sees(w: World) -> None:
     w.policy()
     w.attrs(w.v1, region=["north"])
     assert _regions(w.count_by_region(w.admin, view_as=w.v1)) == {"north": 20}
-    # an editor previewed as a viewer is enforced too
-    # an editor previewed "as a viewer" is enforced too (here: no policy names their role)
-    r = w.count_by_region(w.admin, view_as=w.ed)
-    assert r.status_code == 403 and r.json()["code"] == "rls_no_policy"
+    # an editor is never filtered, so "view as" shows all their rows, as their own question does
+    assert _regions(w.count_by_region(w.admin, view_as=w.ed)) == _regions(w.count_by_region(w.h_ed))
     for h in (w.h_v1, w.h_ed):  # not admins
         r = w.count_by_region(h, view_as=w.v2)
         assert r.status_code == 403 and r.json()["code"] == "workspace_admin_required"
@@ -345,6 +343,12 @@ def test_preview_reports_the_refusal_as_the_answer(w: World) -> None:
     assert ok["allowed"] and ok["visible_rows"] == 20 and ok["clauses"] == [{"column": "region", "values": ["north"]}]
     no = w.client.post(url, headers=w.admin, json={"data_source_id": w.ds, "user_id": w.v3}).json()
     assert not no["allowed"] and no["code"] == "rls_attribute_missing"
+    assert ok["enforced"] and no["enforced"]
+    # a rule for a role that is never filtered changes nothing, and the preview says so
+    w.attrs(w.ed, region=["north"])
+    ed = w.client.post(url, headers=w.admin, json={"data_source_id": w.ds, "user_id": w.ed}).json()
+    assert ed["protected"] and not ed["enforced"] and ed["allowed"] and ed["clauses"] == []
+    assert ed["visible_rows"] > ok["visible_rows"]
     assert w.client.post(url, headers=w.h_ed, json={"data_source_id": w.ds, "user_id": w.v1}).status_code == 403
 
 

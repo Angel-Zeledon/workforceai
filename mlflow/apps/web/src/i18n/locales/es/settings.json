@@ -767,6 +767,9 @@
         "rls_attribute_missing": "El miembro no tiene valor para el atributo que usan las reglas.",
         "rls_column_missing": "La columna del filtro no está en los datos."
       },
+      "notEnforced": "Las reglas no se aplican a este miembro por su rol: ve las {{visible}} filas.",
+      "neverFiltered": "Las reglas no se aplican a: {{roles}}. Solo se filtran viewer, annotator y service_account.",
+      "filtersNobody": "No filtra a nadie",
       "notProtected": "Este origen no tiene reglas: el miembro ve todas las filas que puede leer.",
       "filter": "Filtro",
       "limitHint": "Las reglas cuentan para el límite de la evaluación que se ve en Uso."

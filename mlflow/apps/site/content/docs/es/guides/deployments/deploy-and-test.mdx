@@ -51,7 +51,7 @@ Si gestionas modelos en el registro, despliega una versión concreta.
 Un despliegue creado desde el registro recuerda qué versión sirve. Consulta [Registrar y gestionar modelos](/docs/guides/models/registry/) para ver versiones, estados y aprobaciones.
 
 <Note title="Modos de acceso en el diálogo del registro">
-En este diálogo, las opciones **api-key** y **public** llevan el sufijo "(V2)". El servidor acepta los tres modos y se comportan como se describe más abajo. Si quieres etiquetas más claras, despliega desde una ejecución: su diálogo nombra las opciones **Espacio de trabajo (token de miembro)**, **Clave de API** y **Público (cualquier usuario con sesión)**.
+En este diálogo, las opciones **api-key** y **public** llevan el sufijo "(V2)". El servidor acepta los tres modos y se comportan como se describe más abajo. Si quieres etiquetas más claras, despliega desde una ejecución: su diálogo nombra las opciones **Espacio de trabajo (token de miembro)**, **Clave de API** y **Público (cualquiera con la dirección, sin iniciar sesión)**.
 </Note>
 
 ## Slug del endpoint y modo de acceso
@@ -70,11 +70,11 @@ La dirección del endpoint es `POST /api/v1/deployments/<slug>/predict`.
 | Modo | Quién puede llamarlo |
 |---|---|
 | **Miembros del espacio de trabajo** (predeterminado) | Miembros con sesión iniciada del espacio de trabajo, con una sesión o una clave de API. Los demás reciben "no encontrado". |
-| **Clave de API** | Miembros del espacio de trabajo que usan una clave de API. Se rechaza una clave vinculada a otro espacio de trabajo. |
-| **Público** | Cualquier usuario de mymlflow con sesión iniciada, incluidas personas fuera de tu espacio de trabajo. Solo un administrador del espacio de trabajo puede elegir este modo. |
+| **Clave de API** | Cualquiera que tenga una clave de API de un miembro del espacio de trabajo, enviada en `X-API-Key`. La clave necesita el alcance **predict**. Sin clave, la llamada se rechaza con `401`; con una clave sin ese alcance, con `403`. |
+| **Público** | Cualquier persona en internet, sin credenciales. Solo un administrador del espacio de trabajo puede elegir este modo. |
 
-<Warning title="Público sigue requiriendo una cuenta de mymlflow">
-Público significa cualquier usuario con sesión iniciada, no cualquier persona en internet. Las llamadas de personas fuera del espacio de trabajo tienen un límite de frecuencia por dirección de cliente, y no aparecen en tu registro de predicciones ni en tu monitoreo, así que nadie externo puede leer tu tráfico ni cambiar tu línea base de deriva. Para un servicio que llame a tu modelo, crea una clave de API con el alcance **predict**; consulta [Claves de API y alcances](/docs/api/api-keys/).
+<Warning title="Público significa cualquiera que tenga la dirección">
+Los endpoints públicos no piden cuenta ni clave. Las llamadas de fuera del espacio de trabajo tienen un límite de frecuencia por dirección de cliente, y no aparecen en tu registro de predicciones ni en tu monitoreo, así que nadie externo puede leer tu tráfico ni cambiar tu línea base de deriva. Para un servicio que llame a tu modelo, usa mejor el modo de clave de API, con una clave que tenga el alcance **predict**; consulta [Claves de API y alcances](/docs/api/api-keys/).
 </Warning>
 
 ## Probar una predicción
