@@ -35,6 +35,15 @@ type Client struct {
 	// dlpRules returns the data-protection rules of the request's department compiled for the model path (nil = none;
 	// ok=false = the rules could not be read: the call is not made, fail closed). Sent as dlp_rules.
 	dlpRules func(ctx context.Context) (map[string]any, bool)
+	// access returns which models the department of the account that asks may use (agentID: the assistant of the call, "" =
+	// none). Sent as model_access on every call that reaches a model; the runtime holds every candidate to all of them.
+	access func(ctx context.Context, agentID string) []application.ModelAccessRule
+}
+
+// WithModelAccess installs the source of the department model rules (application.ModelPolicyService.AccessFor).
+func (c *Client) WithModelAccess(fn func(ctx context.Context, agentID string) []application.ModelAccessRule) *Client {
+	c.access = fn
+	return c
 }
 
 // WithDLPRules installs the source of the department's data-protection rules, applied by the runtime to what goes to the model.
@@ -73,8 +82,13 @@ func (c *Client) WithDataGuard(fn func(ctx context.Context) map[string]any) *Cli
 // body marshals a request and merges the organization model policy and the personal-data mode into it.
 func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) {
 	raw, err := json.Marshal(in)
-	if err != nil || (c.policy == nil && c.piiMode == nil && c.guard == nil && c.dlpRules == nil) {
+	if err != nil || (c.policy == nil && c.piiMode == nil && c.guard == nil && c.dlpRules == nil && c.access == nil) {
 		return raw, err
+	}
+	var access []application.ModelAccessRule
+	if c.access != nil && path != "/v1/estimate" && path != "/v1/provider-test" {
+		access = c.access(ctx, agentOf(raw))
+		ctx = application.WithModelAccess(ctx, access) // the policy sends the credentials of the models they allow
 	}
 	var p application.RuntimePolicy
 	if c.policy != nil {
@@ -99,12 +113,20 @@ func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) 
 		}
 		rules = r
 	}
-	if p.Empty() && mode == "" && len(guard) == 0 && len(rules) == 0 {
+	if p.Empty() && mode == "" && len(guard) == 0 && len(rules) == 0 && c.access == nil {
 		return raw, nil
 	}
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return raw, nil // not an object: send as is
+	}
+	delete(m, "model_access") // only the server says which models a department may use
+	if len(access) > 0 {
+		aj, err := json.Marshal(access)
+		if err != nil {
+			return nil, err
+		}
+		m["model_access"] = aj
 	}
 	for k, v := range guard { // after the request's own fields: the company's rule is never overridden by the caller's body
 		if vj, err := json.Marshal(v); err == nil {
@@ -142,6 +164,17 @@ func (c *Client) body(ctx context.Context, path string, in any) ([]byte, error) 
 		}
 	}
 	return json.Marshal(m)
+}
+
+// agentOf is the id of the assistant a request body is for ("" = none).
+func agentOf(raw []byte) string {
+	var b struct {
+		Agent struct {
+			ID string `json:"id"`
+		} `json:"agent"`
+	}
+	_ = json.Unmarshal(raw, &b)
+	return b.Agent.ID
 }
 
 // cacheScope is the key the runtime's semantic cache is sealed by: organization + department + agent + the person who

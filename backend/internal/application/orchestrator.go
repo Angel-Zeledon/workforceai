@@ -84,8 +84,8 @@ type Orchestrator struct {
 
 	initiative InitiativeRaiser                          // optional: failed tasks become suggestions (initiative.go)
 	onHire     func(ctx context.Context, a domain.Agent) // optional: runs when an agent is hired from a template (SetOnHire)
-	toolFilter ToolFilter // optional: tools a department or the company turned off (envpin.go)
-	envPin     EnvPinner                                // optional: the environments of the agents (envpin.go)
+	toolFilter ToolFilter                                // optional: tools a department or the company turned off (envpin.go)
+	envPin     EnvPinner                                 // optional: the environments of the agents (envpin.go)
 	rehearsal  *RehearsalService                         // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
 	debates    DebateRunner                              // optional: team debate before a flagged decision (orchestrator_debate.go)
 
@@ -153,6 +153,8 @@ type run struct {
 	// requestedBy is the human who submitted the request ("" without auth):
 	// the "on behalf of" of every tool request and the requester of its approvals.
 	requestedBy string
+	// account is whose department rules the run follows (WithModelAccount; "" = nobody is behind it). Kept in the run meta.
+	account     string
 	ext         runExt      // taint, read-only request flag (connections_flow.go)
 	removed     []string    // task ids removed in the plan review (persisted in the run meta)
 	chat        *chatLink   // set when the request was born in a chat turn (chat.go)
@@ -240,6 +242,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	rs.preset = preset
 	rs.maxParallel = RunParallelFrom(ctx)
 	rs.requestedBy = ActorFrom(ctx, "")
+	rs.account = ModelAccountFrom(ctx)
 	rs.style = withRequestLanguage(o.loadStyle(ctx), text) // a request in another language is worked in that language
 	rs.chat = chatLinkFrom(ctx)
 	received := map[string]any{"request_id": req.ID, "text": text}
@@ -271,7 +274,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	defer o.mu.Unlock()
 	// The background run keeps the lifetime of the orchestrator but carries the
 	// tenant of the request that started it.
-	rctx := WithRequestOffice(WithRequestID(WithOrg(o.base, o.org(ctx)), req.ID), req.OfficeID)
+	rctx := WithModelAccount(WithRequestOffice(WithRequestID(WithOrg(o.base, o.org(ctx)), req.ID), req.OfficeID), rs.account)
 	rctx = WithCustomer(rctx, rs.customer)                           // B12: the run works for this customer (tools re-resolve it from the request id)
 	rctx = WithWorkPriority(rctx, WorkPriorityFrom(ctx))             // queue priority (orgqueue.go)
 	rctx = WithWorkPeople(WithWorkAgents(rctx, addressed...), asker) // D3: who receives its live events

@@ -374,18 +374,22 @@ func (s *ModelPolicyService) SetDeptCap(ctx context.Context, office, tier string
 	return s.RoutingGet(ctx, true)
 }
 
-// withDeptCap adds the tier ceiling of the department of the call (the strictest of its branch) to the gateway payload.
+// withDeptCap adds the tier ceiling of the account's department (ruleOffices; the strictest of its branch) to the gateway payload.
 // It is a cost limiter, not a data rule: when the ceilings cannot be read the call goes on without one.
 func (s *ModelPolicyService) withDeptCap(ctx context.Context, org string, rp RuntimePolicy) RuntimePolicy {
-	office := RequestOfficeFrom(ctx)
-	if office == "" || s.Caps == nil {
+	if s.Caps == nil {
 		return rp
 	}
 	caps, ok := s.capsOf(ctx, org)
 	if !ok || len(caps) == 0 {
 		return rp
 	}
-	cap := StrictestTier(caps, chainOf(s.officeTree(ctx, org), office))
+	chain, err := s.ruleOffices(ctx, org, "")
+	if err != nil {
+		slog.Warn("department of a call unknown: it goes on without a tier ceiling", "org", org, "err", err)
+		return rp
+	}
+	cap := StrictestTier(caps, chain)
 	if cap == "" {
 		return rp
 	}

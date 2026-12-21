@@ -451,6 +451,7 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 	defer o.mu.Unlock()
 	rctx := WithOrg(o.base, org)
 	rctx = WithActor(rctx, ActorFrom(ctx, ""))
+	rctx = WithModelAccount(rctx, ModelAccountFrom(ctx))
 	rctx = WithActorRole(rctx, ActorRoleFrom(ctx, ""))
 	rctx = WithCustomer(rctx, customer)                    // B12: a request born in this turn is linked to the customer before it exists
 	rctx = WithGoal(rctx, goal)                            // F1: and points to the goal

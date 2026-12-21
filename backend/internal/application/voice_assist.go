@@ -68,7 +68,7 @@ type SpeakBlocked struct{ Reason string }
 func (e *SpeakBlocked) Error() string { return "speak: not allowed (" + e.Reason + ")" }
 
 var speakBlockCodes = map[string]string{
-	"zero_retention_unavailable": "zero_retention", "region_blocked": "region", "no_allowed_provider": "no_provider",
+	"zero_retention_unavailable": "zero_retention", "region_blocked": "region", "no_allowed_provider": "no_provider", FailDeptModel: "no_provider",
 	"no_speech_provider": "no_provider", "data_policy_blocked": "data_policy",
 }
 

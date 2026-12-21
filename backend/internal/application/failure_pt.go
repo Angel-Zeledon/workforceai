@@ -25,6 +25,8 @@ func phrasePT(f Failure) string {
 		return "O modelo de IA escolhido não existe ou não é permitido para a sua chave: escolha outro em Ajustes → Modelo de IA; as tarefas pendentes ficam em espera."
 	case FailNoAllowed:
 		return "A política da sua organização não permite nenhum dos provedores de IA configurados: revise os provedores permitidos em Ajustes → Modelo de IA; as tarefas pendentes ficam em espera."
+	case FailDeptModel:
+		return "O modelo do seu departamento não está disponível agora. Tente em alguns minutos ou avise a TI."
 	case FailZeroRetention:
 		return "Estes dados exigem retenção zero e nenhum provedor de IA permitido pode garanti-la: nada foi enviado. Peça ao compliance que confirme o contrato de retenção zero do provedor em Ajustes → Proteção de dados, ou que permita um provedor que a cumpra."
 	case FailRegionBlocked:

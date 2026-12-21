@@ -54,12 +54,14 @@ import (
 
 // RunMeta is what a request execution needs to be rebuilt after a restart.
 type RunMeta struct {
-	RequestID      string `json:"request_id"`
-	RequestedBy    string `json:"requested_by"`
+	RequestID   string `json:"request_id"`
+	RequestedBy string `json:"requested_by"`
+	// ModelAccount is the account whose department rules the request follows (a schedule: who created it).
+	ModelAccount   string `json:"model_account,omitempty"`
 	ConversationID string `json:"conversation_id"`
 	ReadOnly       bool   `json:"read_only"`
 	// Rehearsal (B9): the request runs as a rehearsal; it stays one after a restart.
-	Rehearsal      bool     `json:"rehearsal,omitempty"`
+	Rehearsal bool `json:"rehearsal,omitempty"`
 	// Env (envpin.go): the environment the request runs in ("" = live traffic); it stays the same after a restart.
 	Env string `json:"env,omitempty"`
 	// Tainted: the request was started by third-party content (an inbox trigger); it stays tainted after a restart.
@@ -72,6 +74,14 @@ type RunMeta struct {
 	// Chat is the chat turn that started the request (nil: not chat-born).
 	Chat      *ChatLinkMeta `json:"chat,omitempty"`
 	UpdatedAt time.Time     `json:"updated_at"`
+}
+
+// account: a request saved before ModelAccount existed follows the person who asked.
+func (m RunMeta) account() string {
+	if m.ModelAccount != "" {
+		return m.ModelAccount
+	}
+	return PersonID(m.RequestedBy)
 }
 
 // Gate kinds of a request that has not started yet.
@@ -246,7 +256,7 @@ func (o *Orchestrator) saveRunMeta(ctx context.Context, rs *run) {
 	rs.mu.Lock()
 	gate := rs.gate
 	rs.mu.Unlock()
-	m := RunMeta{RequestID: rs.req.ID, RequestedBy: rs.requestedBy, ConversationID: rs.convID, ReadOnly: ro, Rehearsal: rh, Tainted: tn, Env: env, MaxParallel: rs.maxParallel,
+	m := RunMeta{RequestID: rs.req.ID, RequestedBy: rs.requestedBy, ModelAccount: rs.account, ConversationID: rs.convID, ReadOnly: ro, Rehearsal: rh, Tainted: tn, Env: env, MaxParallel: rs.maxParallel,
 		RemovedTaskIDs: append([]string{}, rs.removed...), Gate: gate, Chat: chatMeta(rs.chat), UpdatedAt: time.Now().UTC()}
 	if err := o.durable.runs.PutRunMeta(context.WithoutCancel(ctx), o.org(ctx), m); err != nil {
 		o.log.Warn("save run meta", "request", rs.req.ID, "err", err)
@@ -420,7 +430,7 @@ func (o *Orchestrator) recoverRequest(ctx context.Context, req domain.Request) b
 		meta, metaErr = o.durable.runs.GetRunMeta(ctx, org, req.ID)
 	}
 	if metaErr == nil {
-		rs.requestedBy, rs.removed = meta.RequestedBy, meta.RemovedTaskIDs
+		rs.requestedBy, rs.account, rs.removed = meta.RequestedBy, meta.account(), meta.RemovedTaskIDs
 		rs.maxParallel = meta.MaxParallel
 		if meta.ConversationID != "" {
 			rs.convID = meta.ConversationID
@@ -457,7 +467,7 @@ func (o *Orchestrator) recoverRequest(ctx context.Context, req domain.Request) b
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	rctx := WithRequestOffice(WithRequestID(WithOrg(o.base, org), req.ID), req.OfficeID)
+	rctx := WithModelAccount(WithRequestOffice(WithRequestID(WithOrg(o.base, org), req.ID), req.OfficeID), rs.account)
 	rctx, stopDone := o.withRunStop(rctx, req.ID)
 	o.wg.Add(1)
 	go func() {

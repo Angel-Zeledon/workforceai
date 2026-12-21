@@ -231,6 +231,8 @@ type ResolverConfig struct {
 	// Allowed reports whether the organization's data policy lets its text go
 	// to provider (allowed_providers within the server ceiling). nil = allowed.
 	Allowed func(ctx context.Context, org, provider string) bool
+	// AllowedAt is asked too, with the address the text would go to (whether it stays inside the company). nil = allowed.
+	AllowedAt func(ctx context.Context, org, provider, baseURL string) bool
 	// OrgCredential returns the organization's own active model credential
 	// (bring-your-own-model). byo=false when the organization uses the platform.
 	OrgCredential func(ctx context.Context, org string) (provider, key, model, baseURL, orgRef string, byo bool)
@@ -255,13 +257,15 @@ func IsLocalEmbedProvider(p string) bool { return slices.Contains(LocalEmbedProv
 //  3. otherwise keyword only.
 func NewResolver(c ResolverConfig) EmbedResolver {
 	return func(ctx context.Context, org string) EmbedChoice {
-		allowed := func(p string) bool { return c.Allowed == nil || c.Allowed(ctx, org, p) }
+		allowed := func(p, base string) bool {
+			return (c.Allowed == nil || c.Allowed(ctx, org, p)) && (c.AllowedAt == nil || c.AllowedAt(ctx, org, p, base))
+		}
 		if c.OrgCredential != nil {
 			if prov, key, model, base, ref, byo := c.OrgCredential(ctx, org); byo {
 				if !slices.Contains(embedCapable, prov) || key == "" {
 					return EmbedChoice{Reason: ReasonEmbedPolicy, Note: "the organization uses its own " + prov + " key, which has no embeddings: search is keyword only"}
 				}
-				if !allowed(prov) {
+				if !allowed(prov, base) {
 					return EmbedChoice{Reason: ReasonEmbedPolicy, Note: "the data policy does not allow sending text to " + prov + ": search is keyword only"}
 				}
 				_ = model // the chat model of the credential is not an embeddings model
@@ -284,7 +288,7 @@ func NewResolver(c ResolverConfig) EmbedResolver {
 		if c.Platform.Provider == "" {
 			return EmbedChoice{Reason: ReasonEmbedOff, Note: "no embeddings provider is configured: search is keyword only"}
 		}
-		if !allowed(c.Platform.Provider) {
+		if !allowed(c.Platform.Provider, c.Platform.BaseURL) {
 			return EmbedChoice{Reason: ReasonEmbedPolicy, Note: "the data policy does not allow sending text to " + c.Platform.Provider + ": search is keyword only"}
 		}
 		return EmbedChoice{Embedder: newEmbedder(c.Platform.Provider, c.Platform.APIKey, c.Platform.Model, c.Platform.BaseURL, "", c.Platform.Dimensions, c.HTTP)}

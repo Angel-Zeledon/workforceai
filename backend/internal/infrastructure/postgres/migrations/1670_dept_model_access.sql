@@ -2,6 +2,8 @@
 -- the company" (local) or a list of provider/model. The rules go down the department tree and a model must meet every rule of
 -- the branch. A missing row = no rule of its own ("all" is stored as no row).
 --
+-- Work done in the background keeps the account whose rules it follows: who asked for a request, who created a schedule.
+--
 -- Idempotent. Tenant isolation follows 202_rls_policies.sql.
 CREATE TABLE IF NOT EXISTS dept_model_access (
     org_id     TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -12,6 +14,9 @@ CREATE TABLE IF NOT EXISTS dept_model_access (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (org_id, office_id)
 );
+
+ALTER TABLE request_runs ADD COLUMN IF NOT EXISTS model_account TEXT NOT NULL DEFAULT '';
+ALTER TABLE schedules    ADD COLUMN IF NOT EXISTS created_by    TEXT NOT NULL DEFAULT '';
 
 DO $$
 DECLARE

@@ -44,7 +44,7 @@ type ModelPolicy struct {
 	// semantic_cache (off by default). nil = keep what is stored.
 	Gateway   *GatewaySettings `json:"gateway,omitempty"`
 	UpdatedAt *time.Time       `json:"updated_at,omitempty"`
-	UpdatedBy  string            `json:"updated_by,omitempty"`
+	UpdatedBy string           `json:"updated_by,omitempty"`
 }
 
 // RuntimePolicy is the part of the policy sent on every runtime call.
@@ -65,14 +65,14 @@ type RuntimePolicy struct {
 
 // GatewaySettings are the switches of the AI gateway of one organization.
 type GatewaySettings struct {
-	TierByKind    map[string]string `json:"tier_by_kind,omitempty"`   // kind of call -> small | standard | large
-	Adaptive      bool              `json:"adaptive,omitempty"`       // short chat/consult/review calls may use the small tier (older stored form: true = on)
+	TierByKind map[string]string `json:"tier_by_kind,omitempty"` // kind of call -> small | standard | large
+	Adaptive   bool              `json:"adaptive,omitempty"`     // short chat/consult/review calls may use the small tier (older stored form: true = on)
 	// AdaptiveEnabled is the organization's explicit choice: true / false replace the installation's ADAPTIVE_ROUTING;
 	// nil = the installation decides.
 	AdaptiveEnabled *bool             `json:"adaptive_enabled,omitempty"`
-	AdaptiveSmall int               `json:"adaptive_small,omitempty"` // prompt tokens up to which a call counts as short
-	NoPromptCache bool              `json:"no_prompt_cache,omitempty"`
-	SemanticCache *SemanticSettings `json:"semantic_cache,omitempty"`
+	AdaptiveSmall   int               `json:"adaptive_small,omitempty"` // prompt tokens up to which a call counts as short
+	NoPromptCache   bool              `json:"no_prompt_cache,omitempty"`
+	SemanticCache   *SemanticSettings `json:"semantic_cache,omitempty"`
 }
 
 // SemanticSettings: the optional semantic cache of idempotent read-only calls (off unless enabled).
@@ -167,10 +167,16 @@ type ModelPolicyService struct {
 	// Caps (optional) keeps the tier ceilings per department; OfficeTree gives the departments and who is above whom.
 	Caps       DeptTierCapStore
 	OfficeTree func(ctx context.Context, org string) []OfficeNode
+	// Access (optional) keeps which models each department may use. PersonOffices is the department of an account (its place in
+	// the org chart, else the offices it belongs to); AgentOffice the base office of an assistant. An error denies (AccessFor).
+	Access        DeptModelAccessStore
+	PersonOffices func(ctx context.Context, org, user string) ([]string, error)
+	AgentOffice   func(ctx context.Context, org, agentID string) (string, error)
 
-	mu       sync.Mutex
-	cache    map[string]cachedPolicy
-	capCache map[string]cachedCaps
+	mu          sync.Mutex
+	cache       map[string]cachedPolicy
+	capCache    map[string]cachedCaps
+	accessCache map[string]cachedAccess
 }
 
 type cachedPolicy struct {

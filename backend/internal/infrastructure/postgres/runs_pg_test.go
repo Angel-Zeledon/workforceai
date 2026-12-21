@@ -18,12 +18,12 @@ func TestRunStoreRoundTripAndIsolation(t *testing.T) {
 	seedOrg(t, st, "org-a")
 	seedOrg(t, st, "org-b")
 
-	meta := application.RunMeta{RequestID: "req-1", RequestedBy: "u1", ConversationID: "c1", ReadOnly: true, RemovedTaskIDs: []string{"t9"}}
+	meta := application.RunMeta{RequestID: "req-1", RequestedBy: "u1", ModelAccount: "u7", ConversationID: "c1", ReadOnly: true, RemovedTaskIDs: []string{"t9"}}
 	if err := st.PutRunMeta(ctx, "org-a", meta); err != nil {
 		t.Fatal(err)
 	}
 	got, err := st.GetRunMeta(ctx, "org-a", "req-1")
-	if err != nil || !got.ReadOnly || got.RequestedBy != "u1" || len(got.RemovedTaskIDs) != 1 {
+	if err != nil || !got.ReadOnly || got.RequestedBy != "u1" || got.ModelAccount != "u7" || len(got.RemovedTaskIDs) != 1 {
 		t.Fatalf("run meta = %+v, %v", got, err)
 	}
 	cp := application.TaskCheckpoint{TaskID: "task-1", RequestID: "req-1", ApprovalID: "ap-1", ToolIndex: 1,

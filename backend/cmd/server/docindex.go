@@ -13,6 +13,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/onprem"
 )
 
 // Passage index of the drive (capability 6, docs/architecture/agent-search.md).
@@ -67,6 +68,10 @@ func bindDocIndex(ctx context.Context, log *slog.Logger, doc *docindex.Service, 
 		rc.Allowed = func(c context.Context, org, provider string) bool {
 			allowed := modelPolicy.Runtime(application.WithOrg(c, org)).AllowedProviders
 			return len(allowed) == 0 || slices.Contains(allowed, provider)
+		}
+		rc.AllowedAt = func(c context.Context, org, provider, baseURL string) bool { // a department limited to local models keeps the whole index inside
+			local := docindex.IsLocalEmbedProvider(provider) && onprem.IsPrivateHost(onprem.HostOf(baseURL))
+			return modelPolicy.EmbedAllowed(application.WithOrg(c, org), provider, local)
 		}
 	}
 	if blocked != nil { // zero retention and regions apply to the text sent to an embeddings provider too (the company-wide index mixes departments)

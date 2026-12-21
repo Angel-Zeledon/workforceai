@@ -457,7 +457,7 @@ func (s *OrgConfig) buildSchedule(ctx context.Context, tpl string, params map[st
 		return Schedule{}, err
 	}
 	return Schedule{ID: uuid.NewString(), TemplateKey: tpl, Params: params, Hour: hour, Minute: minute,
-		Timezone: tz, Weekdays: weekdays, Enabled: true, NextRunAt: &next, CreatedAt: s.now(), OfficeID: RequestOfficeFrom(ctx)}, nil
+		Timezone: tz, Weekdays: weekdays, Enabled: true, NextRunAt: &next, CreatedAt: s.now(), OfficeID: RequestOfficeFrom(ctx), CreatedBy: ModelAccountFrom(ctx)}, nil
 }
 
 // replaceSchedule keeps a single schedule per template: it removes previous
@@ -527,6 +527,7 @@ func (s *OrgConfig) UpdateSchedule(ctx context.Context, id string, in ScheduleIn
 		return Schedule{}, err
 	}
 	sc.ID, sc.CreatedAt, sc.LastRunAt = cur.ID, cur.CreatedAt, cur.LastRunAt
+	sc.CreatedBy = cur.CreatedBy
 	sc.Enabled = cur.Enabled
 	if in.Enabled != nil {
 		sc.Enabled = *in.Enabled
@@ -600,6 +601,7 @@ func (s *OrgConfig) RunDue(ctx context.Context, orgs []string) int {
 
 func (s *OrgConfig) runSchedule(ctx context.Context, sc Schedule) (string, error) {
 	ctx = WithRequestOffice(WithoutRequestOffice(ctx), sc.OfficeID) // the office it was created from, none = the agents' base
+	ctx = WithModelAccount(ctx, sc.CreatedBy)
 	return s.InstantiateTemplate(WithWorkPriority(WithActor(ctx, "scheduler"), PrioritySchedule), sc.TemplateKey, sc.Params, "")
 }
 

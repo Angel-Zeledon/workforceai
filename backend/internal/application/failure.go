@@ -24,6 +24,7 @@ const (
 	FailNoBalance     = "provider_no_balance"
 	FailModelNotFound = "provider_model_not_found"
 	FailNoAllowed     = "no_allowed_provider"
+	FailDeptModel     = "department_model_unavailable" // no model the account's department may use can answer
 	// FailZeroRetention: zero retention is mandatory for this data and no allowed provider can promise it.
 	FailZeroRetention = "zero_retention_unavailable"
 	// FailRegionBlocked: the organization's data may only be processed in some regions and no allowed provider is in one.
@@ -118,7 +119,7 @@ func Classify(err error) Failure {
 	}
 	switch f.Code {
 	case FailAuth, FailNoBalance, FailModelNotFound, FailNoAllowed, FailCallBudget, FailOrgBudget,
-		FailZeroRetention, FailRegionBlocked, FailDataKeyRevoked:
+		FailZeroRetention, FailRegionBlocked, FailDataKeyRevoked, FailDeptModel:
 		f.Stops = true
 	}
 	f.Retryable = !f.Stops && f.Code != FailCanceled && retryableTaskErr(err)
@@ -132,7 +133,7 @@ func Classify(err error) Failure {
 func runtimeFailCode(re *RuntimeError) string {
 	switch re.Code {
 	case FailAuth, FailNoBalance, FailModelNotFound, FailNoAllowed, FailRateLimited, FailUnavailable,
-		FailContentBlocked, FailTimeout, FailBadOutput, FailCallBudget, FailZeroRetention, FailRegionBlocked:
+		FailContentBlocked, FailTimeout, FailBadOutput, FailCallBudget, FailZeroRetention, FailRegionBlocked, FailDeptModel:
 		return re.Code
 	case "all_providers_failed", "provider_error": // older runtimes
 		return FailUnavailable
@@ -277,6 +278,9 @@ func Phrase(f Failure, lang string) string {
 	case FailNoAllowed:
 		return pick("La política de tu organización no permite ningún proveedor de IA configurado: revisa los proveedores permitidos en Ajustes → Modelo de IA; las tareas pendientes quedan en espera.",
 			"Your organization's policy allows none of the configured AI providers: review the allowed providers in Settings → AI model; pending tasks are on hold.")
+	case FailDeptModel:
+		return pick("El modelo de tu departamento no está disponible ahora. Inténtalo en unos minutos o avisa a TI.",
+			"Your department's model is not available right now. Try again in a few minutes or tell IT.")
 	case FailZeroRetention:
 		return pick("Estos datos exigen retención cero y ningún proveedor de IA permitido puede garantizarla: no se envió nada. Pide a cumplimiento que confirme el contrato de retención cero del proveedor en Ajustes → Protección de datos, o que permita un proveedor que lo cumpla.",
 			"This data requires zero retention and no allowed AI provider can guarantee it: nothing was sent. Ask compliance to confirm the provider's zero-retention contract in Settings → Data protection, or to allow a provider that meets it.")

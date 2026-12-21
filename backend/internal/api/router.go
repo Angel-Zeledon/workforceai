@@ -535,6 +535,21 @@ type server struct {
 	mcpRouter http.Handler
 }
 
+// OfficeTree is the departments as the model rules need them (nil when they cannot be read).
+func OfficeTree(offs *offices.Service) func(ctx context.Context, org string) []application.OfficeNode {
+	return func(ctx context.Context, org string) []application.OfficeNode {
+		m, err := offs.Model(ctx, org)
+		if err != nil {
+			return nil
+		}
+		out := []application.OfficeNode{}
+		for _, o := range m.Offices() {
+			out = append(out, application.OfficeNode{ID: o.ID, Name: o.Name, ParentID: o.ParentID, General: o.General})
+		}
+		return out
+	}
+}
+
 // NewRouter builds the chi router.
 func NewRouter(d Deps) http.Handler {
 	if d.MaxBodyBytes <= 0 {
@@ -542,18 +557,7 @@ func NewRouter(d Deps) http.Handler {
 	}
 	s := &server{Deps: d, origins: newOriginPolicy(d.AllowedOrigins, d.AuthEnabled)}
 	if d.ModelPolicy != nil && d.Offices != nil && d.ModelPolicy.OfficeTree == nil {
-		offs := d.Offices // the tree the department ceilings of the model routing go down
-		d.ModelPolicy.OfficeTree = func(ctx context.Context, org string) []application.OfficeNode {
-			m, err := offs.Model(ctx, org)
-			if err != nil {
-				return nil
-			}
-			out := []application.OfficeNode{}
-			for _, o := range m.Offices() {
-				out = append(out, application.OfficeNode{ID: o.ID, Name: o.Name, ParentID: o.ParentID, General: o.General})
-			}
-			return out
-		}
+		d.ModelPolicy.OfficeTree = OfficeTree(d.Offices) // the tree the department ceilings of the model routing go down
 	}
 	if d.AgentBuilderStore != nil {
 		s.builder = s.newAgentBuilder()

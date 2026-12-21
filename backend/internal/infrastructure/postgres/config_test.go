@@ -68,9 +68,12 @@ func TestOrgConfigRLSAndClaim(t *testing.T) {
 
 	next := now.Add(time.Hour)
 	sc := application.Schedule{ID: "sched-1", TemplateKey: "daily_briefing", Params: map[string]string{}, Hour: 8, Timezone: "UTC",
-		Weekdays: []int{1, 2}, Enabled: true, NextRunAt: &next, CreatedAt: now}
+		Weekdays: []int{1, 2}, Enabled: true, NextRunAt: &next, CreatedAt: now, CreatedBy: "u7"}
 	if err := st.PutSchedule(ctx, a, sc); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := st.GetSchedule(ctx, a, "sched-1"); err != nil || got.CreatedBy != "u7" {
+		t.Fatalf("created_by = %q %v", got.CreatedBy, err)
 	}
 	if list, _ := st.ListSchedules(ctx, b); len(list) != 0 {
 		t.Fatalf("org b sees org a schedules: %v", list)

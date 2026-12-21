@@ -71,6 +71,8 @@ type Schedule struct {
 	// OfficeID is the office the schedule was created from (a request or a conversation asked from an office; "" = the
 	// agents' base offices). Every request it starts is asked from that office.
 	OfficeID string `json:"office_id,omitempty"`
+	// CreatedBy is the account that created it: its requests follow that account's department rules.
+	CreatedBy string `json:"created_by,omitempty"`
 }
 
 // ConfigStore is the persistence port of organization configuration. It is a

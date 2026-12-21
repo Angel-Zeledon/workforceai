@@ -71,7 +71,7 @@ func (e *RuntimeError) Unwrap() []error {
 		out = append(out, ErrNonRetryable) // retrying the same request cannot help
 	}
 	switch e.Code {
-	case FailAuth, FailModelNotFound, FailNoAllowed, FailContentBlocked, FailZeroRetention, FailRegionBlocked:
+	case FailAuth, FailModelNotFound, FailNoAllowed, FailContentBlocked, FailZeroRetention, FailRegionBlocked, FailDeptModel:
 		// permanent whatever the HTTP status says: the same request cannot succeed
 		if !slices.Contains(out, ErrNonRetryable) {
 			out = append(out, ErrNonRetryable)
@@ -304,7 +304,7 @@ func (o *Orchestrator) applyMeta(ctx context.Context, rs *run) {
 	if err != nil {
 		return
 	}
-	rs.requestedBy, rs.removed = meta.RequestedBy, meta.RemovedTaskIDs
+	rs.requestedBy, rs.account, rs.removed = meta.RequestedBy, meta.account(), meta.RemovedTaskIDs
 	rs.maxParallel = meta.MaxParallel
 	if meta.ConversationID != "" {
 		rs.convID = meta.ConversationID
@@ -469,7 +469,7 @@ func (o *Orchestrator) startReopen(ctx context.Context, rs *run, tasks []domain.
 	o.durable.mu.Unlock()
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	rctx := WithRequestOffice(WithRequestID(WithOrg(o.base, org), rs.req.ID), rs.req.OfficeID)
+	rctx := WithModelAccount(WithRequestOffice(WithRequestID(WithOrg(o.base, org), rs.req.ID), rs.req.OfficeID), rs.account)
 	if owned {
 		rctx = WithWorkPriority(rctx, PriorityProject)
 	}

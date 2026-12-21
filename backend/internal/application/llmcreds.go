@@ -225,6 +225,9 @@ type LLMService struct {
 type cachedLLM struct {
 	active string
 	creds  []RuntimeCredential
+	// others are the organization's other usable credentials: they only travel when the department has model rules, because
+	// the model it may use can be one that is not the active one.
+	others []RuntimeCredential
 	byo    bool
 	at     time.Time
 }
@@ -647,7 +650,11 @@ func (s *LLMService) audit(ctx context.Context, action, provider string, details
 // Without a choice the policy is returned untouched (platform default).
 func (s *LLMService) Apply(ctx context.Context, p RuntimePolicy) RuntimePolicy {
 	c := s.load(ctx)
+	ruled := len(ModelAccessFrom(ctx)) > 0
 	if c.active == "" || c.active == platformProvider() && !c.byo {
+		if ruled && len(c.others) > 0 {
+			p.ProviderCredentials = c.others
+		}
 		return p
 	}
 	out := p
@@ -655,6 +662,9 @@ func (s *LLMService) Apply(ctx context.Context, p RuntimePolicy) RuntimePolicy {
 	if c.byo {
 		out.ProviderCredentials = c.creds
 		out.ByoOnly = true
+	}
+	if ruled && len(c.others) > 0 {
+		out.ProviderCredentials = append(slices.Clone(out.ProviderCredentials), c.others...)
 	}
 	return out
 }
@@ -688,38 +698,49 @@ func (s *LLMService) load(ctx context.Context) cachedLLM {
 // credential is sent (empty key) and the runtime rejects it.
 func (s *LLMService) read(ctx context.Context, org string) cachedLLM {
 	active, err := s.Store.GetLLMActive(ctx, org)
-	if err != nil || active == "" {
+	if err != nil {
 		return cachedLLM{}
 	}
 	recs, err := s.Store.ListLLMCredentials(ctx, org)
 	if err != nil {
 		slog.Warn("llm credentials unavailable", "org", org, "err", err)
+		if active == "" {
+			return cachedLLM{}
+		}
 		return cachedLLM{active: active, byo: active != platformProvider(), creds: []RuntimeCredential{{Provider: active}}}
 	}
+	out := cachedLLM{active: active}
 	for _, r := range recs {
-		if r.Provider != active {
-			continue
+		c, ok := s.open(ctx, org, r)
+		switch {
+		case active != "" && r.Provider == active: // it travels even when it cannot be opened (empty key): the runtime refuses it
+			out.byo, out.creds = true, []RuntimeCredential{c}
+		case ok && r.Provider != platformProvider():
+			out.others = append(out.others, c)
 		}
-		if s.Sealer == nil {
-			return cachedLLM{active: active, byo: true, creds: []RuntimeCredential{{Provider: active}}}
-		}
-		plain, err := s.Sealer.Unseal(ctx, org, purposeFor(r.Provider), r.Sealed)
-		if err != nil {
-			slog.Error("llm key cannot be opened: failing closed", "org", org, "provider", r.Provider)
-			return cachedLLM{active: active, byo: true, creds: []RuntimeCredential{{Provider: active}}}
-		}
-		if s.Suspects != nil {
-			s.Suspects.Add(string(plain))
-		}
-		info, _ := llmInfo(r.Provider)
-		base := r.BaseURL
-		if base == "" {
-			base = info.DefaultBaseURL
-		}
-		return cachedLLM{active: active, byo: true, creds: []RuntimeCredential{{Provider: r.Provider, APIKey: string(plain), Model: r.Model,
-			BaseURL: base, OrgID: r.OrgRef, ProjectID: r.ProjectRef}}}
 	}
-	return cachedLLM{active: active}
+	return out
+}
+
+// open is the credential of a stored record; ok=false when its key cannot be opened (the credential then carries no key).
+func (s *LLMService) open(ctx context.Context, org string, r LLMCredentialRecord) (RuntimeCredential, bool) {
+	if s.Sealer == nil {
+		return RuntimeCredential{Provider: r.Provider}, false
+	}
+	plain, err := s.Sealer.Unseal(ctx, org, purposeFor(r.Provider), r.Sealed)
+	if err != nil {
+		slog.Error("llm key cannot be opened: failing closed", "org", org, "provider", r.Provider)
+		return RuntimeCredential{Provider: r.Provider}, false
+	}
+	if s.Suspects != nil {
+		s.Suspects.Add(string(plain))
+	}
+	info, _ := llmInfo(r.Provider)
+	base := r.BaseURL
+	if base == "" {
+		base = info.DefaultBaseURL
+	}
+	return RuntimeCredential{Provider: r.Provider, APIKey: string(plain), Model: r.Model, BaseURL: base, OrgID: r.OrgRef, ProjectID: r.ProjectRef}, true
 }
 
 // checkActive refuses an active provider that the organization policy or the server forbids.

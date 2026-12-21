@@ -170,7 +170,10 @@ func run(log *slog.Logger) error {
 		if cs, ok := store.(application.DeptTierCapStore); ok {
 			modelPolicy.Caps = cs // tier ceiling per department (migration 1660)
 		}
-		rt.WithPolicy(modelPolicy.Runtime)
+		if as, ok := store.(application.DeptModelAccessStore); ok {
+			modelPolicy.Access = as // which models each department may use (migration 1670)
+		}
+		rt.WithPolicy(modelPolicy.Runtime).WithModelAccess(modelPolicy.AccessFor)
 	}
 	approvals := application.NewApprovals(cfg.App, store, rec)
 	orch := application.NewOrchestrator(ctx, cfg.App, store, rt, locker, rec, approvals, queries, log)
@@ -387,6 +390,18 @@ func run(log *slog.Logger) error {
 	absencesSvc := wireAbsences(pg) // substitute approver ("suplente"): installed on the approver policy by wireDepartments
 	officesSvc := wireDepartments(departmentWiring{AuthOn: cfg.AuthEnabled, MultiOffice: cfg.MultiOfficeAgents, PG: pg, Store: store, AuthStore: authStore, Chart: orgChartSvc,
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
+	var placements func(ctx context.Context, org string) (map[string]string, error)
+	if orgChartSvc != nil {
+		placements = func(ctx context.Context, org string) (map[string]string, error) {
+			ps, err := orgChartSvc.Store.ListPlacements(ctx, org)
+			out := make(map[string]string, len(ps))
+			for _, p := range ps {
+				out[p.UserID] = p.DepartmentID
+			}
+			return out, err
+		}
+	}
+	wireModelAccess(modelPolicy, officesSvc, placements) // which department's model rules each account follows
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch)                                            // agents of other platforms, governed here
 	houseRulesSvc, piiModeSvc, docTemplatesSvc, glossarySvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID) // "Cómo trabajamos": before Recover, so resumed work already follows it
@@ -452,7 +467,7 @@ func run(log *slog.Logger) error {
 	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
 	deps.MCPConfirms = wireMCPConfirms(pg)
 	deps.MCPPending = wireMCPPending(pg) // the same confirmation, on screen in «Te necesitan» (migration 1661)
-	deps.MCPRules = wireMCPRules(pg)                                      // switches of the MCP tools per company and department (internal/mcpserver)
+	deps.MCPRules = wireMCPRules(pg)     // switches of the MCP tools per company and department (internal/mcpserver)
 	deps.Goals = goalsSvc
 	wireBizWork(&deps, pg, rec, officesSvc, ws.drive)                                                   // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)

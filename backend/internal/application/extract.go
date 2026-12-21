@@ -57,7 +57,7 @@ var ErrExtractUnavailable = errors.New("extract: the runtime cannot read documen
 var ErrExtractBlocked = errors.New("extract: the data rules do not allow this call")
 
 var extractBlockCodes = map[string]bool{
-	"zero_retention_unavailable": true, "region_blocked": true, "no_allowed_provider": true, "data_policy_blocked": true,
+	"zero_retention_unavailable": true, "region_blocked": true, "no_allowed_provider": true, FailDeptModel: true, "data_policy_blocked": true,
 }
 
 // Extract reads the schema's values out of a document through the active LLM like any other chat call: the budget is

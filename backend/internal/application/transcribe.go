@@ -42,7 +42,7 @@ type TranscribeBlocked struct{ Reason string }
 func (e *TranscribeBlocked) Error() string { return "transcribe: not allowed (" + e.Reason + ")" }
 
 var transcribeBlockCodes = map[string]string{
-	"zero_retention_unavailable": "zero_retention", "region_blocked": "region", "no_allowed_provider": "no_provider",
+	"zero_retention_unavailable": "zero_retention", "region_blocked": "region", "no_allowed_provider": "no_provider", FailDeptModel: "no_provider",
 	"no_audio_provider": "no_provider", "data_policy_blocked": "data_policy",
 }
 
