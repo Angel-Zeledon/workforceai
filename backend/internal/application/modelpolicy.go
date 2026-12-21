@@ -167,6 +167,9 @@ type ModelPolicyService struct {
 	// Caps (optional) keeps the tier ceilings per department; OfficeTree gives the departments and who is above whom.
 	Caps       DeptTierCapStore
 	OfficeTree func(ctx context.Context, org string) []OfficeNode
+	// RuntimeModels (optional) are the models configured in the installation; OwnModels the ones of the organization's own keys.
+	RuntimeModels func(ctx context.Context) ([]ModelChoice, error)
+	OwnModels     func(ctx context.Context) ([]ModelChoice, error)
 	// Access (optional) keeps which models each department may use. PersonOffices is the department of an account (its place in
 	// the org chart, else the offices it belongs to); AgentOffice the base office of an assistant. An error denies (AccessFor).
 	Access        DeptModelAccessStore

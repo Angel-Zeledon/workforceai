@@ -107,6 +107,12 @@ type DeptTierCap struct {
 	Own       string `json:"own"`
 	Effective string `json:"effective"`
 	From      string `json:"from,omitempty"`
+	// Access is the rule of this department about models ("all" = none of its own); AccessEffective every rule of its branch
+	// (a model must meet them all); AccessFrom the nearest department that sets one; AvailableModels what is left to use.
+	Access          ModelAccessRule   `json:"access"`
+	AccessEffective []ModelAccessRule `json:"access_effective"`
+	AccessFrom      string            `json:"access_from,omitempty"`
+	AvailableModels []string          `json:"available_models"`
 }
 
 // RoutingView is the answer of GET /settings/model-routing.
@@ -114,8 +120,12 @@ type RoutingView struct {
 	Org     ModelRouting   `json:"org"`
 	Install InstallRouting `json:"install"`
 	// Effective is what applies today: the organization's value where it has one, the installation's otherwise.
-	Effective           ModelRouting  `json:"effective"`
-	Departments         []DeptTierCap `json:"departments"`
+	Effective   ModelRouting  `json:"effective"`
+	Departments []DeptTierCap `json:"departments"`
+	// General is the row of the accounts without a department (only its access fields).
+	General *DeptTierCap `json:"general,omitempty"`
+	// Models are the models the company can choose from.
+	Models              []ModelChoice `json:"models"`
 	ConfiguredProviders []string      `json:"configured_providers"`
 	DefaultProvider     string        `json:"default_provider"`
 	// CanEdit: the person holds the platform administration function (the server decides; the screen only shows it).
@@ -192,7 +202,7 @@ func (s *ModelPolicyService) RoutingGet(ctx context.Context, canEdit bool) (Rout
 	if err != nil {
 		return RoutingView{}, err
 	}
-	v := RoutingView{Org: routingOf(normalizePolicy(p)), Departments: []DeptTierCap{}, ConfiguredProviders: []string{}, CanEdit: canEdit,
+	v := RoutingView{Org: routingOf(normalizePolicy(p)), Departments: []DeptTierCap{}, ConfiguredProviders: []string{}, Models: []ModelChoice{}, CanEdit: canEdit,
 		Install: InstallRouting{Tiers: map[string]map[string]string{}, Order: []string{}}}
 	if s.InstallRouting != nil {
 		ictx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -218,9 +228,22 @@ func (s *ModelPolicyService) RoutingGet(ctx context.Context, canEdit bool) (Rout
 			return RoutingView{}, err
 		}
 	}
+	access := map[string]ModelAccessRule{}
+	if s.Access != nil {
+		if access, err = s.Access.ListDeptModelAccess(ctx, org); err != nil {
+			return RoutingView{}, err
+		}
+		if ms, err := s.modelCatalog(ctx); err != nil {
+			slog.Warn("model catalog unavailable", "org", org, "err", err)
+		} else {
+			v.Models = ms
+		}
+	}
 	tree := s.officeTree(ctx, org)
 	for _, n := range tree {
 		if n.General {
+			v.General = &DeptTierCap{OfficeID: n.ID, Name: n.Name}
+			fillAccess(v.General, access, chainOf(tree, n.ID), v.Models)
 			continue
 		}
 		d := DeptTierCap{OfficeID: n.ID, Name: n.Name, ParentID: n.ParentID, Own: caps[n.ID]}
@@ -229,6 +252,7 @@ func (s *ModelPolicyService) RoutingGet(ctx context.Context, canEdit bool) (Rout
 				d.Effective, d.From = t, o
 			}
 		}
+		fillAccess(&d, access, chainOf(tree, n.ID), v.Models)
 		v.Departments = append(v.Departments, d)
 	}
 	return v, nil

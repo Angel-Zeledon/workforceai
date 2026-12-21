@@ -1218,6 +1218,8 @@ class HealthResponse(_Base):
     # is present, otherwise Anthropic. The backend shows them in the provider settings.
     configured_providers: list[str] = []
     default_provider: str = ""
+    # The model of each of them and whether it runs inside the company's network (which models a department may use).
+    configured_models: list[dict[str, Any]] = []
     # On-premise: which model endpoints are outside the customer's perimeter (host only, never keys), for the offline check.
     offline_mode: bool = False
     external_endpoints: list[dict[str, str]] = []

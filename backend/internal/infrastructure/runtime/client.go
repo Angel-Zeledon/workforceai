@@ -419,6 +419,17 @@ func (c *Client) Providers(ctx context.Context) (configured []string, def string
 	return h.Configured, h.Default, nil
 }
 
+// Models are the models configured in the installation, and whether each one runs inside the company's network.
+func (c *Client) Models(ctx context.Context) ([]application.ModelChoice, error) {
+	var h struct {
+		Models []application.ModelChoice `json:"configured_models"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/healthz", nil, &h); err != nil {
+		return nil, err
+	}
+	return h.Models, nil
+}
+
 // InstallRouting reports what the installation (the runtime's environment) sets for model routing: the model per tier and
 // provider, the provider order and the adaptive-routing default. It is the value an organization's own choice replaces.
 func (c *Client) InstallRouting(ctx context.Context) (application.InstallRouting, error) {

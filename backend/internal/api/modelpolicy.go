@@ -21,6 +21,8 @@ import (
 //	PUT    /settings/model-routing/departments/{id}   {max_tier: small|standard|large|""}  ("" clears it)
 //	DELETE /settings/model-routing/departments/{id}   clears it (the department inherits again)
 //
+//	PUT    /settings/model-routing/departments/{id}/access  {mode: all|local|list, models: ["provider/model", "provider/*"]}
+//
 // No-op when Deps.ModelPolicy is nil.
 func (s *server) mountModelPolicy(r chi.Router) {
 	if s.ModelPolicy == nil {
@@ -34,6 +36,7 @@ func (s *server) mountModelPolicy(r chi.Router) {
 	r.With(manage, platform).Put("/settings/model-routing", s.putModelRouting)
 	r.With(manage, platform).Put("/settings/model-routing/departments/{id}", s.putModelRoutingDept)
 	r.With(manage, platform).Delete("/settings/model-routing/departments/{id}", s.deleteModelRoutingDept)
+	r.With(manage, platform).Put("/settings/model-routing/departments/{id}/access", s.putModelRoutingAccess)
 }
 
 // canEditRouting: the person holds the platform administration function (without accounts, the demo acts as its owner).
@@ -114,6 +117,21 @@ func (s *server) putModelRoutingDept(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) deleteModelRoutingDept(w http.ResponseWriter, r *http.Request) {
 	v, err := s.ModelPolicy.SetDeptCap(r.Context(), chi.URLParam(r, "id"), "")
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// putModelRoutingAccess sets which models the accounts of a department may use.
+func (s *server) putModelRoutingAccess(w http.ResponseWriter, r *http.Request) {
+	var in application.ModelAccessRule
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	v, err := s.ModelPolicy.SetDeptAccess(r.Context(), chi.URLParam(r, "id"), in)
 	if err != nil {
 		s.fail(w, err)
 		return

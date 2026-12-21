@@ -226,6 +226,19 @@ def test_healthz_reports_configured_providers_without_keys(monkeypatch):
     assert "secret" not in str(body)
 
 
+def test_healthz_says_which_models_run_inside_the_company(monkeypatch):
+    monkeypatch.setenv("SIMULATION", "true")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-anthropic")
+    monkeypatch.setenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://10.0.0.5:11434/v1")
+    monkeypatch.setenv("OLLAMA_MODEL", "llama3.2:3b")
+    body = TestClient(create_app()).get("/healthz").json()
+    models = {m["provider"]: m for m in body["configured_models"]}
+    assert models["ollama"] == {"provider": "ollama", "model": "llama3.2:3b", "local": True}
+    assert models["anthropic"]["local"] is False and not models["anthropic"]["model"].startswith("anthropic/")
+    assert "secret" not in str(body)
+
+
 # ---------------------------------------------------------------- no balance left
 def test_no_balance_is_not_retried_and_fails_over(monkeypatch):
     monkeypatch.setattr(crewai_engine, "PROVIDER_RETRIES", 2)

@@ -17,7 +17,8 @@ from .estimate import EstimateRequest, EstimateResponse
 from .models import SplitRequest, SplitResponse
 from .split import finalize_split
 from .gateway import install_routing
-from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from_credential, configured_providers, default_provider, offline_mode, external_endpoints, scrub)
+from .model_access import model_name
+from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from_credential, configured_providers, default_provider, is_local_endpoint, offline_mode, external_endpoints, scrub)
 from .replan import ReplanRequest, ReplanResponse
 from .devils_advocate import CounterargumentRequest, CounterargumentResponse
 from .debate import DebateRequest, DebateResponse
@@ -217,6 +218,8 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
         return HealthResponse(status="degraded" if reason else "ok", mode=eng().mode,  # type: ignore[arg-type]
                               provider=getattr(eng(), "provider", "simulation"), warning=reason,
                               configured_providers=[c.id for c in configured_providers()],
+                              configured_models=[{"provider": c.id, "model": model_name(c), "local": is_local_endpoint(c)}
+                                                 for c in configured_providers()],
                               default_provider=default_provider(),
                               offline_mode=offline_mode(), external_endpoints=external_endpoints(),
                               routing=install_routing())

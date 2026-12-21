@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
@@ -55,23 +56,32 @@ type homeView struct {
 	AgentID   string   `json:"agent_id"`   // the first of agent_ids ("" without one)
 	AgentIDs  []string `json:"agent_ids"`  // person: own agents first, then the department's they may use
 	OfficeIDs []string `json:"office_ids"` // department: the offices they lead
+	// ModelScope: local_only (nothing they write reaches a model outside the company) | may_use_external.
+	ModelScope string `json:"model_scope"`
 }
 
 func (s *server) mountHome(r chi.Router) { r.Get("/me/home", s.getHome) }
 
 func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
+	answer := func(h homeView) {
+		h.ModelScope = application.ScopeMayExternal
+		if s.ModelPolicy != nil {
+			h.ModelScope = s.ModelPolicy.ModelScope(r.Context())
+		}
+		writeJSON(w, http.StatusOK, h)
+	}
 	direction := homeView{View: "full", Level: "direction", AgentIDs: []string{}, OfficeIDs: []string{}}
 	if s.AuthEnabled {
 		// an administrator without Dirección de negocio (TI, compliance, finance) lands in Administración, not in the
 		// direction of the business: they see no department
 		if p, ok := auth.PrincipalFrom(r.Context()); ok && p.Role == auth.RoleAdmin && !p.HasFunction(auth.FuncBusiness) {
-			writeJSON(w, http.StatusOK, homeView{View: "full", Level: "administration", AgentIDs: []string{}, OfficeIDs: []string{}})
+			answer(homeView{View: "full", Level: "administration", AgentIDs: []string{}, OfficeIDs: []string{}})
 			return
 		}
 	}
 	v := s.viewer(r)
 	if v.Admin || v.UserID == "" { // an admin who also leads a department is direction: they see all of them
-		writeJSON(w, http.StatusOK, direction)
+		answer(direction)
 		return
 	}
 	agents, err := s.Store.ListAgents(r.Context(), s.org(r))
@@ -92,7 +102,7 @@ func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(leads) > 0 {
-			writeJSON(w, http.StatusOK, homeView{View: "full", Level: "department", AgentIDs: []string{}, OfficeIDs: leads})
+			answer(homeView{View: "full", Level: "department", AgentIDs: []string{}, OfficeIDs: leads})
 			return
 		}
 	}
@@ -101,5 +111,5 @@ func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
 	if len(ids) > 0 {
 		h.View, h.AgentID = "simple", ids[0]
 	}
-	writeJSON(w, http.StatusOK, h)
+	answer(h)
 }

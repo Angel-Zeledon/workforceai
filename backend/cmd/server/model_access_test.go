@@ -65,3 +65,15 @@ func TestDepartmentOfAnAccountForModels(t *testing.T) {
 		t.Errorf("unreadable org chart: %+v", got)
 	}
 }
+
+func TestOwnModelIsLocalOnlyInsideTheNetwork(t *testing.T) {
+	for _, c := range []struct {
+		provider, base string
+		want           bool
+	}{{"vllm", "http://10.0.0.5:8000/v1", true}, {"vllm", "https://vllm.example.com/v1", false}, {"ollama", "", true},
+		{"openai", "http://10.0.0.5/v1", false}, {"custom", "http://10.0.0.5/v1", false}, {"azure_openai", "https://x.openai.azure.com", false}} {
+		if got := ownModelLocal(application.LLMCredentialRecord{Provider: c.provider, BaseURL: c.base}); got != c.want {
+			t.Errorf("%s %s = %v", c.provider, c.base, got)
+		}
+	}
+}

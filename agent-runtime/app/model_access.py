@@ -43,7 +43,7 @@ def rules_from_request(raw: object) -> tuple[AccessRule, ...]:
     return tuple(out)
 
 
-def _name(cfg: ProviderConfig) -> str:
+def model_name(cfg: ProviderConfig) -> str:
     """The provider's own model name, without the litellm prefix."""
     from .providers import _LITELLM_PREFIX
 
@@ -58,7 +58,7 @@ def permits(cfg: ProviderConfig, rules: tuple[AccessRule, ...]) -> bool:
         if r.mode == LOCAL:
             ok = is_local_endpoint(cfg)
         elif r.mode == LIST:
-            ok = f"{cfg.id}/*" in r.models or f"{cfg.id}/{_name(cfg)}" in r.models
+            ok = f"{cfg.id}/*" in r.models or f"{cfg.id}/{model_name(cfg)}" in r.models
         else:
             ok = False
         if not ok:

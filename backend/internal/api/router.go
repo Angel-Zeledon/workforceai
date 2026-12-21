@@ -824,6 +824,8 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		status = http.StatusConflict
 	case errors.Is(err, domain.ErrForbidden):
 		status = http.StatusForbidden
+	case errors.Is(err, application.ErrDeptWithoutModel):
+		status = http.StatusUnprocessableEntity
 	case errors.Is(err, errTooLarge):
 		status = http.StatusRequestEntityTooLarge
 	case errors.Is(err, legalhold.ErrHeld):

@@ -166,6 +166,7 @@ func run(log *slog.Logger) error {
 		modelPolicy = &application.ModelPolicyService{Store: ps, Rec: rec, Cfg: cfg.App,
 			Ceiling: application.ParseProviderList(os.Getenv("ALLOWED_PROVIDERS"))}
 		modelPolicy.Providers = rt.Providers
+		modelPolicy.RuntimeModels = rt.Models
 		modelPolicy.InstallRouting = rt.InstallRouting // the default an organization's own routing replaces
 		if cs, ok := store.(application.DeptTierCapStore); ok {
 			modelPolicy.Caps = cs // tier ceiling per department (migration 1660)
@@ -246,6 +247,7 @@ func run(log *slog.Logger) error {
 			}
 			return out
 		}
+		modelPolicy.OwnModels = ownModels(ls, cfg.App.OrgID)
 		rt.WithPolicy(func(c context.Context) application.RuntimePolicy { return llmSvc.Apply(c, modelPolicy.Runtime(c)) })
 	}
 

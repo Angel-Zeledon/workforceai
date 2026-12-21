@@ -32,8 +32,14 @@ func newRoutingEnv(t *testing.T) (*govEnv, *application.ModelPolicyService) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mp := &application.ModelPolicyService{Store: mem, Rec: rec, Cfg: cfg, Caps: mem,
-		Providers: func(context.Context) ([]string, string, error) { return []string{"openai", "anthropic", "ollama"}, "openai", nil },
+	mp := &application.ModelPolicyService{Store: mem, Rec: rec, Cfg: cfg, Caps: mem, Access: mem,
+		Providers: func(context.Context) ([]string, string, error) {
+			return []string{"openai", "anthropic", "ollama"}, "openai", nil
+		},
+		RuntimeModels: func(context.Context) ([]application.ModelChoice, error) {
+			return []application.ModelChoice{{Provider: "openai", Model: "gpt-4.1"}, {Provider: "anthropic", Model: "claude-sonnet-5-5"},
+				{Provider: "ollama", Model: "llama3.2:3b", Local: true}}, nil
+		},
 		OfficeTree: func(context.Context, string) []application.OfficeNode {
 			return []application.OfficeNode{{ID: "general", Name: "General", General: true}, {ID: "fin", Name: "Finanzas", ParentID: "general"},
 				{ID: "cxp", Name: "Cuentas por pagar", ParentID: "fin"}}
@@ -72,7 +78,9 @@ func TestModelRoutingOnlyTIWrites(t *testing.T) {
 	capPut := func(tok string) int {
 		return e.status("PUT", "/api/v1/settings/model-routing/departments/fin", tok, map[string]string{"max_tier": "small"})
 	}
-	capDel := func(tok string) int { return e.status("DELETE", "/api/v1/settings/model-routing/departments/fin", tok, nil) }
+	capDel := func(tok string) int {
+		return e.status("DELETE", "/api/v1/settings/model-routing/departments/fin", tok, nil)
+	}
 
 	// who may not write: business, compliance, a member, a viewer. The answer is 403 and nothing changes.
 	for name, tok := range map[string]string{"business": biz, "compliance": comp, "member": member, "viewer": viewer} {
@@ -94,7 +102,7 @@ func TestModelRoutingOnlyTIWrites(t *testing.T) {
 		t.Errorf("business writes the gateway through model-policy = %d, want 403", c)
 	}
 	_, raw := e.do("GET", "/api/v1/settings/model-routing", ti, nil, nil)
-	if strings.Contains(string(raw), "gpt-4.1-mini") {
+	if v := routingViewOf(t, raw); len(v.Org.Tiers) != 0 || len(v.Effective.Tiers) != 0 {
 		t.Fatalf("a refused write left something behind: %s", raw)
 	}
 
@@ -175,7 +183,7 @@ func TestModelRoutingIsPerOrganization(t *testing.T) {
 		t.Fatalf("owner A = %d", c)
 	}
 	_, raw := e.do("GET", "/api/v1/settings/model-routing", b.AccessToken, nil, nil)
-	if strings.Contains(string(raw), "gpt-4.1-mini") {
+	if v := routingViewOf(t, raw); len(v.Org.Tiers) != 0 || len(v.Effective.Tiers) != 0 {
 		t.Fatalf("organization B sees the routing of A: %s", raw)
 	}
 	if p := mp.Runtime(application.WithOrg(context.Background(), b.OrgID)); len(p.ModelTiers) != 0 {
