@@ -1,6 +1,6 @@
 # AI Workforce OS — guía para Claude
 
-> Al empezar una sesión: lee `docs/plans/2026-12-14-contexto-siguiente-sesion.md` (estado y pendientes).
+> Al empezar una sesión: lee `docs/plans/2026-12-20-traspaso.md` (ramas, estado y pendientes).
 
 ## Marca y dominios (decisión del dueño, 2026-12-14)
 
@@ -116,8 +116,20 @@ Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app
   (sin él se saltan y la suite parece verde).
 - Runtime: `agent-runtime/.venv/Scripts/python -m pytest` (no el Python global).
 - Frontend: `npm run test:unit`, `npm run check:i18n`, `npx tsc --noEmit -p .` en `frontend/`.
-- Sin Docker en local (consume demasiado). Si la máquina no da para la verificación completa: lo ligero en local,
+- En el Mac nuevo todo corre en Docker (Go, Python, Node y Postgres; `scripts/dev/dtest.sh`). En la máquina anterior,
+  sin Docker en local (consume demasiado). Si la máquina no da para la verificación completa: lo ligero en local,
   luego respaldo, despliegue y prueba en producción.
+
+### Revisar pantallas (pedido del dueño, 2026-12-20)
+
+- Se recorre cada pantalla con **todas** sus configuraciones: cada opción, pestaña y formulario; con datos, vacía y con
+  error; cada rol; español e inglés; claro y oscuro; escritorio y móvil. Con varios agentes en paralelo, uno por grupo de
+  pantallas.
+- Los agentes trabajan en una copia local completa, con cuenta propia cada uno. En producción, como máximo dos pestañas a
+  la vez: cinco dejaron Labs sin responder.
+- Que no salga un error no basta: se comprueba que lo guardado sigue ahí al recargar y que el resultado es correcto.
+- Un fallo se repite dos veces y se busca su causa en el código antes de darlo por cierto; se arregla con una prueba que
+  falle primero, y se busca el mismo fallo en el resto de pantallas.
 
 ## Producción
 
