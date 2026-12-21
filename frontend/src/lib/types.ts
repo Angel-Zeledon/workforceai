@@ -163,6 +163,9 @@ export interface ChatMessage {
   /** E0: the person who wrote a user message (id and display name); absent for agents, the system and old history */
   author_id?: string;
   author_name?: string;
+  /** the model that gave this answer: its provider and whether it runs inside the company's network (absent = not known) */
+  model_provider?: string;
+  model_local?: boolean;
   /** E0: 1:1 history written before private threads existed (shared with the whole organization, read-only) */
   shared_legacy?: boolean;
 }

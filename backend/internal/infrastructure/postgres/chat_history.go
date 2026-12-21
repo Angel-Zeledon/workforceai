@@ -145,7 +145,7 @@ func (s *Store) ChatThreadMessages(ctx context.Context, org string, q applicatio
 			limit = 50
 		}
 		rs, err := tx.Query(ctx, `SELECT m.id, m.conversation_id, m.from_id, m.to_id, m.kind, m.text, m.task_id, m.ts, m.turn_id, m.reply_to, m.request_id, m.files,
-			m.author_id, m.author_name, COALESCE(m.office_id, '')
+			m.author_id, m.author_name, COALESCE(m.office_id, ''), m.model_provider, m.model_local
 			FROM messages m WHERE `+threadPred("$5")+` AND `+officePred("m.office_id", "$6", "$7", "$8")+`
 			AND ($3 = '' OR (m.ts, m.id) < (SELECT b.ts, b.id FROM messages b WHERE b.org_id = $1 AND b.id = $3))
 			ORDER BY m.ts DESC, m.id DESC LIMIT $4`, org, agent, q.BeforeID, limit+1, q.Viewer, f.Asked, f.Office, f.HideIDs())

@@ -54,7 +54,7 @@ Mensaje (`domain.Message`, campos nuevos opcionales): `id, conversation_id, from
 
 | Evento | Payload |
 |---|---|
-| `chat.message` | `{id, conversation, turn_id, from, to, kind, text, reply_to, ts, request_id?}` — `from`: `"user"`, id de agente o `"system"`; el mensaje del propio usuario también se emite |
+| `chat.message` | `{id, conversation, turn_id, from, to, kind, text, reply_to, ts, request_id?, model_provider?, model_local?}` — `from`: `"user"`, id de agente o `"system"`; el mensaje del propio usuario también se emite |
 | `chat.typing` | `{conversation, turn_id, agent_id, on}` — `on:true` mientras piensa/espera su turno; `on:false` al terminar (siempre par) |
 | `route.decided` | `{turn_id, conversation, intent, topic, responders:[{agent_id, role, reason}], source, consult?}` |
 | `task.created` | igual que antes + `assigned_reason` (también dentro de `task`) |

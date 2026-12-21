@@ -24,11 +24,21 @@ func TestMigration807And808PeopleColumns(t *testing.T) {
 	}
 	m := domain.Message{ID: "m1", ConversationID: priv, From: "user", To: "legal", Kind: "chat", Text: "hola", TS: time.Now().UTC(),
 		AuthorID: "u-ana", AuthorName: "Ana"}
+	// migration 1672: the model that gave an answer; unknown stays unknown
+	yes := true
+	ans := domain.Message{ID: "m2", ConversationID: priv, From: "legal", To: "user", Kind: "chat", Text: "hola", TS: m.TS.Add(time.Second),
+		ModelProvider: "ollama", ModelLocal: &yes}
 	if err := st.AddMessage(ctx, "org-p", m); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.AddMessage(ctx, "org-p", ans); err != nil {
+		t.Fatal(err)
+	}
 	got, err := st.ListMessages(ctx, "org-p", priv)
-	if err != nil || len(got) != 1 || got[0].AuthorID != "u-ana" || got[0].AuthorName != "Ana" {
+	if err == nil && (len(got) != 2 || got[1].ModelProvider != "ollama" || got[1].ModelLocal == nil || !*got[1].ModelLocal || got[0].ModelLocal != nil) {
+		t.Fatalf("model round trip = %+v", got)
+	}
+	if err != nil || len(got) != 2 || got[0].AuthorID != "u-ana" || got[0].AuthorName != "Ana" {
 		t.Fatalf("author round trip = %+v, %v", got, err)
 	}
 	owner := env.owner(t)

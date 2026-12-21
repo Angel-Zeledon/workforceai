@@ -877,7 +877,7 @@ func (o *Orchestrator) chatSpeak(ctx context.Context, t *chatTurn, agent domain.
 	resp.Text = strings.TrimSpace(resp.Text)
 	resp.Text = o.chatHiringGuard(ctx, t, agent, req, resp.Text)
 	m := domain.Message{ID: newID(), ConversationID: t.conv, From: agent.ID, To: to, Kind: kind, Text: resp.Text,
-		TS: t.replyTS(), TurnID: t.id}
+		TS: t.replyTS(), TurnID: t.id, ModelProvider: resp.Usage.Provider, ModelLocal: resp.Usage.Local}
 	if kind != domain.MsgAnswer { // an answer replies to a colleague, not to the user
 		reply := t.userMsgID
 		m.ReplyTo = &reply
@@ -1107,6 +1107,12 @@ func (o *Orchestrator) emitChat(ctx context.Context, m domain.Message, requestID
 	}
 	if m.AuthorName != "" {
 		payload["author_name"] = m.AuthorName
+	}
+	if m.ModelProvider != "" {
+		payload["model_provider"] = m.ModelProvider
+	}
+	if m.ModelLocal != nil {
+		payload["model_local"] = *m.ModelLocal
 	}
 	act := Action{Type: domain.EvChatMessage, Entity: "message", EntityID: m.ID, Payload: payload, SkipAudit: true,
 		Audience: chatAudience(m.ConversationID)}

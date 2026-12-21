@@ -286,7 +286,7 @@ type RunTaskInfo struct {
 }
 
 type RunAgentInfo struct {
-	ID               string   `json:"id"`
+	ID string `json:"id"`
 	// Name is how the agent signs what it writes (an email without it ended in "[Nombre del Gerente de Ventas]").
 	Name             string   `json:"name,omitempty"`
 	Role             string   `json:"role"`
@@ -359,10 +359,10 @@ type RunContext struct {
 
 type RunTaskRequest struct {
 	// Company is the organization's name: an agent signs "Valeria · AngelINC" instead of "[Nombre de la empresa]".
-	Company         string       `json:"company,omitempty"`
+	Company string `json:"company,omitempty"`
 	// HouseRules (additive, omitted when empty): "Cómo trabajamos", the company's instructions and the ones of the office the
 	// agent works for, never another office's (house_rules.go).
-	HouseRules *HouseRules `json:"house_rules,omitempty"`
+	HouseRules      *HouseRules  `json:"house_rules,omitempty"`
 	Task            RunTaskInfo  `json:"task"`
 	Agent           RunAgentInfo `json:"agent"`
 	Context         RunContext   `json:"context"`
@@ -425,9 +425,11 @@ type ToolRequest struct {
 type Usage struct {
 	Model string `json:"model"`
 	// Provider (additive): which provider answered, when the runtime says so.
-	Provider     string  `json:"provider,omitempty"`
-	InputTokens  int     `json:"input_tokens"`
-	OutputTokens int     `json:"output_tokens"`
+	Provider string `json:"provider,omitempty"`
+	// Local (additive): whether the model that answered runs inside the company's network; nil = the runtime did not say.
+	Local        *bool `json:"local,omitempty"`
+	InputTokens  int   `json:"input_tokens"`
+	OutputTokens int   `json:"output_tokens"`
 	// CachedTokens (additive): the part of InputTokens served from the provider's prompt cache.
 	CachedTokens int     `json:"cached_tokens,omitempty"`
 	CostUSD      float64 `json:"cost_usd"`

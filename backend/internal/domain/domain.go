@@ -366,6 +366,10 @@ type Message struct {
 	// time of writing). Empty for agents, the system and the history written before authors were recorded.
 	AuthorID   string `json:"author_id,omitempty"`
 	AuthorName string `json:"author_name,omitempty"`
+	// The model that gave this answer (migration 1672): its provider and whether it runs inside the company's network.
+	// Absent when no model did (a person, the system, a canned line) and in the history written before it was recorded.
+	ModelProvider string `json:"model_provider,omitempty"`
+	ModelLocal    *bool  `json:"model_local,omitempty"`
 	// SharedLegacy marks, when a person reads an agent chat, the messages of the 1:1 history written before
 	// private threads existed: shared by the whole organization, read-only. Computed on read, never stored.
 	SharedLegacy bool `json:"shared_legacy,omitempty"`

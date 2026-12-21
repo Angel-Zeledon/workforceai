@@ -53,6 +53,8 @@ export function toChatMessage(x: any, conv: string): ChatMessage {
     ...(Array.isArray(x.agent_ids) ? { agent_ids: x.agent_ids.map(String) } : {}),
     ...(x.author_id ? { author_id: String(x.author_id) } : {}),
     ...(x.author_name ? { author_name: String(x.author_name) } : {}),
+    ...(x.model_provider ? { model_provider: String(x.model_provider) } : {}),
+    ...(typeof x.model_local === "boolean" ? { model_local: x.model_local } : {}),
     ...(x.shared_legacy ? { shared_legacy: true } : {}),
     ...(Array.isArray(x.files) && x.files.length ? { files: x.files.filter((f: any) => f && typeof f.path === "string").map((f: any) => ({ file_id: f.file_id, path: f.path, name: String(f.name ?? f.path.split("/").pop()), mime: f.mime, size: f.size, version: f.version, action: f.action })) } : {}),
   };
