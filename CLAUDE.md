@@ -43,6 +43,21 @@ proveedor externo con sus propias claves (OpenAI, Anthropic, Azure OpenAI, etc.)
 Nada del producto puede depender de nuestros servidores para funcionar (ni licencias que «llamen a casa», ni telemetría
 obligatoria, ni recursos externos); la versión alojada en nuestro VPS queda como demo y prueba.
 
+## Qué es Office en pantalla (decisión del dueño, 2026-12-20)
+
+**El ChatGPT/Claude privado de la empresa**, no una oficina de empleados de IA. Diseño:
+`docs/superpowers/specs/2026-12-20-chatgpt-privado-design.md`. Donde otra parte de este archivo lo contradiga, manda esto.
+- Es para oficinistas sin perfil técnico: siempre ven qué hace la IA, con qué documentos y con qué modelo.
+- La IA son **asistentes** con nombre de función («Contratos», «Nómina»), sin caras, nombres de persona ni puestos. No
+  se «contratan»: se crean.
+- Se mantienen carpetas, RAG, roles, árbol de departamentos, presupuestos, aprobaciones, auditoría y el gobierno de
+  agentes de otras plataformas.
+- Cada departamento tiene sus modelos permitidos (en la nube o locales) y su límite por cuenta; bajan por el árbol, el
+  más estricto gana y el servidor lo garantiza. Las reglas siguen a la **cuenta**: la de alguien de RR. HH. se rige por
+  las de RR. HH., use el asistente que use. Solo una cuenta **admin** pone modelos y límites; los líderes
+  y las cuentas pueden pedir más y la solicitud llega al admin. Una carpeta marcada «Solo modelo local» nunca llega a un
+  modelo externo, la abra quien la abra.
+
 ## Para quién es el producto (decisión del dueño, 2026-12-06)
 
 **Meta (decisión del dueño, 2026-12-07): ser el mayor proveedor de agentes para corporativos grandes.** El cliente
@@ -79,7 +94,8 @@ Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app
 ## Cómo trabajar con el dueño
 
 - Todo lo que el dueño ve, en español (también los encargos a los agentes).
-- Estilo visual: blanco puro, azul #0A66C2, IBM Plex Sans, esquinas de ~10 px, nada infantil. La oficina siempre en 3D.
+- Estilo visual: blanco puro, azul #0A66C2, IBM Plex Sans, esquinas de ~10 px, nada infantil. Sin oficina 3D en pantalla (decisión
+  2026-12-20, reemplaza «la oficina siempre en 3D»).
 - Ninguna pantalla muestra texto técnico (códigos, `status 5xx`, JSON, nombres de excepción): todo error dice qué pasa
   y qué hacer (`frontend/src/lib/errors.ts`; la prueba `errors.test.mjs` lo vigila).
 - Integraciones (decisión 2026-12-07, reemplaza la regla v1): SharePoint/OneDrive y Google Drive sí, respetando los
